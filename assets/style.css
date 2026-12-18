@@ -19,6 +19,7 @@
   --mono:"D2Coding","JetBrains Mono",ui-monospace,Consolas,monospace;
 }
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:17px;line-height:1.65;word-break:keep-all;-webkit-font-smoothing:antialiased}
 a{color:var(--primary-2);text-decoration:none}

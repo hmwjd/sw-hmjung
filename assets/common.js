@@ -43,7 +43,7 @@
     footer.innerHTML =
       '<div class="wrap"><span>© ' + new Date().getFullYear() + " " + esc(S.name || "") + " · " + esc(t.name || "") + "</span>" +
       "<span>" + (t.email ? '문의 <a href="mailto:' + esc(t.email) + '">' + esc(t.email) + "</a>" : "") +
-      (t.phone ? " · " + esc(t.phone) : "") + "</span></div>";
+      (t.phone ? " · " + esc(t.phone) : "") + ' · <a href="admin.html" style="color:inherit">관리자</a></span></div>';
   }
 
   if (S.name) document.title = document.title.replace("배움터", S.name);

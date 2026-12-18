@@ -6,10 +6,18 @@
   function toast(msg) { var t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(function () { t.classList.remove("show"); }, 2000); }
 
   /* ---------- 어느 강의의 보드인지 ---------- */
-  var code = new URLSearchParams(location.search).get("code") || get("cr:code") || "";
-  var C = (window.CLASSES || []).filter(function (c) { return String(c.code).toUpperCase() === code.toUpperCase(); })[0];
-  if (!C || !C.board || !get("cr:name")) { location.replace("classroom.html" + (code ? "?code=" + encodeURIComponent(code) : "")); return; }
+  var code = (new URLSearchParams(location.search).get("code") || get("cr:code") || "").toUpperCase();
+  function goGate() { location.replace("classroom.html" + (code ? "?code=" + encodeURIComponent(code) : "")); }
+  if (!code || !get("cr:name")) { goGate(); return; }
+  window.classStore().then(function (cs) { return cs.get(code).catch(function () { return null; }); }).then(function (meta) {
+    var C = meta && meta.open !== false ? meta : (window.CLASSES || []).filter(function (c) { return String(c.code).toUpperCase() === code; })[0];
+    if (!C || !C.board) { goGate(); return; }
+    start(C);
+  });
+
+  function start(C) {
   var B = C.board;
+  B.id = B.id || code.toLowerCase();
   document.title = B.title + " · " + ((window.SITE || {}).name || "배움터");
   document.body.style.setProperty("--bd", B.color || "#3d2c6e");
   $("bd-title").textContent = B.title;
@@ -254,4 +262,5 @@
   });
 
   setInterval(function () { if (!document.activeElement || !document.activeElement.closest || !document.activeElement.closest("[data-cform]")) render(); }, 60000);
+  }
 })();

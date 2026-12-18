@@ -2,7 +2,6 @@
    - Firebase 설정이 있으면 Firestore(실시간, 모두가 함께 봄)
    - 없으면 데모 모드(이 브라우저의 localStorage에만 저장) */
 (function () {
-  var FB_VER = "10.12.2";
   var REACTIONS = ["like", "heart", "clap", "wow", "idea"];
 
   function uidLocal() {
@@ -79,11 +78,8 @@
 
   /* ---------------- Firebase 저장소 ---------------- */
   function firebaseStore(boardId, cfg) {
-    var base = "https://www.gstatic.com/firebasejs/" + FB_VER + "/";
-    return Promise.all([import(base + "firebase-app.js"), import(base + "firebase-auth.js"), import(base + "firebase-firestore.js")]).then(function (m) {
-      var A = m[1], F = m[2];
-      var app = m[0].initializeApp(cfg);
-      var auth = A.getAuth(app), db = F.getFirestore(app);
+    return window.fbReady().then(function (fb) {
+      var A = fb.A, F = fb.F, auth = fb.auth, db = fb.db;
       var user = { uid: null, name: nameLocal(), teacher: false, email: null }, userL = [];
       var posts = F.collection(db, "boards", boardId, "posts");
       function pref(id) { return F.doc(db, "boards", boardId, "posts", id); }
@@ -127,15 +123,10 @@
         logout: function () { return A.signOut(auth); }
       };
 
-      return new Promise(function (resolve, reject) {
-        var first = true;
-        A.onAuthStateChanged(auth, function (u) {
-          if (!u) { A.signInAnonymously(auth).catch(reject); return; }
-          user.uid = u.uid; user.email = u.email || null; user.teacher = isTeacherEmail(u.email);
-          userL.forEach(function (cb) { cb(user); });
-          if (first) { first = false; resolve(api); }
-        });
-      });
+      function setU(u) { if (!u) return; user.uid = u.uid; user.email = u.email || null; user.teacher = isTeacherEmail(u.email); }
+      setU(auth.currentUser);
+      A.onAuthStateChanged(auth, function (u) { setU(u); if (u) userL.forEach(function (cb) { cb(user); }); });
+      return api;
     });
   }
 

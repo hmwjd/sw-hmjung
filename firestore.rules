@@ -21,6 +21,26 @@ service cloud.firestore {
         && d.name is string && d.name.size() > 0 && d.name.size() <= 30;
     }
 
+    // 관리자 페이지에서 만든 강의실
+    // - 입장코드를 아는 사람만 열 수 있어요 (목록 보기는 강사만)
+    // - 만들기·고치기·지우기는 강사만
+    match /classes/{code} {
+      allow get: if signedIn();
+      allow list: if isTeacher();
+      allow write: if isTeacher();
+
+      match /sessions/{sessionId} {
+        allow read: if signedIn();
+        allow write: if isTeacher();
+      }
+      match /images/{imageId} {
+        allow read: if signedIn();
+        allow create, update: if isTeacher() && request.resource.data.data is string
+          && request.resource.data.data.size() < 1000000;
+        allow delete: if isTeacher();
+      }
+    }
+
     match /boards/{boardId}/posts/{postId} {
       allow read: if signedIn();
 

@@ -1,0 +1,510 @@
+/* 관리자: 강의실(입장코드)·교안·소통 보드 관리 */
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var up = window.classStoreUp, nid = window.classStoreId;
+  var ST, M = null, mds = {}, curSid = null, imgCache = {}, listCache = [];
+  var CODE_RE = /^[A-Z0-9-]{4,20}$/;
+  var COLORS = ["#3d2c6e", "#24477a", "#1f6b5a", "#8a3b2e", "#2d3a4a", "#6b4e16"];
+
+  function toast(msg) { var t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(function () { t.classList.remove("show"); }, 2200); }
+  function fail(e) { console.error(e); toast((e && e.message) || "처리하지 못했어요. 권한과 연결을 확인해 주세요."); }
+  function setLS(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function classLink(code) { return location.href.replace(/admin\.html.*$/, "") + "classroom.html?code=" + encodeURIComponent(code); }
+  $("site-name").textContent = (window.SITE || {}).name || "배움터";
+
+  /* ---------- 묻기 창 ---------- */
+  function ask(o) {
+    return new Promise(function (resolve) {
+      $("ask-h").textContent = o.title; $("ask-p").textContent = o.text || "";
+      $("ask-in").hidden = !o.input; $("ask-in").value = o.value || ""; $("ask-in").placeholder = o.placeholder || "";
+      $("ask-err").textContent = "";
+      $("ask-ok").textContent = o.ok || "확인";
+      $("ask-ok").style.background = o.danger ? "var(--bad)" : "";
+      var d = $("ask");
+      function done(v) { d.close(); $("ask-form").onsubmit = null; $("ask-no").onclick = null; resolve(v); }
+      $("ask-form").onsubmit = function (e) {
+        e.preventDefault();
+        if (!o.input) return done(true);
+        var v = $("ask-in").value.trim();
+        var err = o.validate ? o.validate(v) : "";
+        if (err) { $("ask-err").textContent = err; return; }
+        done(v);
+      };
+      $("ask-no").onclick = function () { done(null); };
+      d.showModal();
+      if (o.input) setTimeout(function () { $("ask-in").focus(); $("ask-in").select(); }, 30);
+    });
+  }
+  function askCode(title, text) {
+    return ask({ title: title, text: text, input: true, placeholder: "예: HWP2027", ok: "다음",
+      validate: function (v) { return CODE_RE.test(up(v)) ? "" : "영문·숫자·- 로 4~20자를 적어 주세요."; } })
+      .then(function (v) {
+        if (!v) return null;
+        v = up(v);
+        return ST.get(v).then(function (ex) {
+          if (ex || (window.CLASSES || []).some(function (c) { return up(c.code) === v; })) { toast("이미 쓰고 있는 입장코드예요"); return null; }
+          return v;
+        });
+      });
+  }
+
+  /* ---------- 시작 · 로그인 ---------- */
+  window.classStore({ anonymous: false }).then(function (store) {
+    ST = store;
+    var demo = ST.mode === "demo";
+    $("mode").className = "ad-mode" + (demo ? " demo" : "");
+    $("mode").innerHTML = "<i></i>" + (demo ? "데모 모드 (이 브라우저에만 저장)" : "Firebase 연결됨");
+    $("login-desc").innerHTML = demo
+      ? "아직 Firebase가 연결되지 않아 <b>데모 모드</b>예요. 저장한 내용은 이 브라우저에서만 보여요.<br>강사 코드는 <code>data/firebase-config.js</code>의 <code>DEMO_TEACHER_CODE</code>예요."
+      : "강사로 등록된 Google 계정으로 로그인해 주세요.";
+    $("login-demo").hidden = !demo;
+    $("login-btn").textContent = demo ? "로그인" : "Google 계정으로 로그인";
+    ST.onAuth(function (u) {
+      $("who").textContent = u.teacher ? u.email || "" : "";
+      $("logout").hidden = !u.teacher;
+      if (u.teacher) showMain();
+      else {
+        $("main").hidden = true; $("login").hidden = false;
+        if (u.email) $("l-err").textContent = u.email + " 계정은 강사로 등록되어 있지 않아요. firebase-config.js와 firestore.rules의 강사 이메일을 확인해 주세요.";
+      }
+    });
+  }).catch(function (e) {
+    fail(e); $("login").hidden = false; $("l-err").textContent = "Firebase에 연결하지 못했어요. firebase-config.js 설정을 확인해 주세요.";
+  });
+
+  $("login-form").addEventListener("submit", function (e) {
+    e.preventDefault(); $("l-err").textContent = "";
+    ST.login($("l-code").value).catch(function (err) { $("l-err").textContent = err.message || "로그인하지 못했어요"; });
+  });
+  $("logout").addEventListener("click", function () { flushSave(); ST.logout(); });
+
+  var mainShown = false;
+  function showMain() {
+    $("login").hidden = true; $("main").hidden = false;
+    if (mainShown) return;
+    mainShown = true;
+    loadList();
+  }
+
+  /* ---------- 강의실 목록 ---------- */
+  function loadList(sel) {
+    return ST.list().then(function (list) {
+      listCache = list.sort(function (a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); });
+      renderList(sel || (M && M.code));
+    }).catch(fail);
+  }
+  function renderList(sel) {
+    $("db-list").innerHTML = listCache.map(function (c) {
+      return '<button class="ad-item' + (c.code === sel ? " on" : "") + '" data-open="' + esc(c.code) + '"><b>' + esc(c.title || "(제목 없음)") + "</b><small>" + esc(c.code) + "</small>" + (c.open === false ? '<small class="off">입장 닫힘</small>' : "") + "</button>";
+    }).join("") || '<p class="muted" style="font-size:14px;margin:4px">아직 없어요.</p>';
+    var files = window.CLASSES || [];
+    $("file-h").hidden = !files.length;
+    $("file-list").innerHTML = files.map(function (c) {
+      var done = listCache.some(function (x) { return x.code === up(c.code); });
+      return '<div class="ad-file"><b>' + esc(c.title) + "</b><small>" + esc(c.code) + " · data/classes.js</small>" +
+        (done ? '<span class="muted" style="font-size:13px">가져와서 편집 중</span>' : '<button class="btn btn-ghost btn-sm" data-import="' + esc(c.code) + '">가져와서 편집</button>') + "</div>";
+    }).join("");
+  }
+  $("db-list").addEventListener("click", function (e) { var b = e.target.closest("[data-open]"); if (b) openClass(b.getAttribute("data-open")); });
+  $("file-list").addEventListener("click", function (e) { var b = e.target.closest("[data-import]"); if (b) importFile(b.getAttribute("data-import"), b); });
+
+  $("new-btn").addEventListener("click", function () {
+    askCode("새 강의실 입장코드", "수강생이 입력할 코드예요. 나중에 바꿀 수도 있어요.").then(function (code) {
+      if (!code) return;
+      var sid = nid();
+      var meta = {
+        code: code, title: "새 강의실", subtitle: "", surveyUrl: "", open: true,
+        board: { id: code.toLowerCase(), title: "소통 보드", color: COLORS[0], columns: ["공지사항", "질문게시판", "작품 자랑", "정보 공유"] },
+        days: [{ title: "1회차", sessions: [{ id: sid, title: "1차시" }] }]
+      };
+      return ST.saveSession(code, sid, "# 1차시\n\n오늘 배울 내용을 소개해요.\n\n## 1-1. 첫 번째 활동 (10분)\n\n### STEP 1 · 할 일 (3분)\n\n설명을 적어요.\n")
+        .then(function () { return ST.save(meta); })
+        .then(function () { return loadList(code); })
+        .then(function () { openClass(code, "info"); $("f-title").select(); toast("강의실을 만들었어요. 제목을 적고 저장하세요"); });
+    }).catch(fail);
+  });
+
+  /* 파일 강의실 가져오기 */
+  function importFile(code, btn) {
+    var c = (window.CLASSES || []).filter(function (x) { return up(x.code) === up(code); })[0];
+    if (!c) return;
+    btn.disabled = true; btn.textContent = "가져오는 중…";
+    var meta = { code: up(c.code), title: c.title, subtitle: c.subtitle || "", surveyUrl: c.surveyUrl || "", open: true, board: c.board ? JSON.parse(JSON.stringify(c.board)) : null, days: [] };
+    var jobs = [];
+    (c.days || []).forEach(function (d) {
+      var day = { title: d.title, sessions: [] };
+      meta.days.push(day);
+      (d.sessions || []).forEach(function (s) {
+        var sid = nid(); day.sessions.push({ id: sid, title: s.title });
+        var dir = s.file.replace(/[^/]*$/, "");
+        jobs.push(fetch(s.file).then(function (r) { return r.ok ? r.text() : "# " + s.title + "\n"; }).catch(function () { return "# " + s.title + "\n"; })
+          .then(function (md) {
+            md = md.replace(/(!\[[^\]]*\]\()(?!https?:|data:|img:|\/)([^)\s]+)/g, function (m, a, p) { return a + dir + p; });
+            return ST.saveSession(meta.code, sid, md);
+          }));
+      });
+    });
+    Promise.all(jobs).then(function () { return ST.save(meta); }).then(function () { return loadList(meta.code); })
+      .then(function () { openClass(meta.code); toast("가져왔어요. 이제 여기서 고친 내용이 강의실에 보여요"); })
+      .catch(function (e) { fail(e); btn.disabled = false; btn.textContent = "가져와서 편집"; });
+  }
+
+  /* ---------- 강의실 열기 ---------- */
+  var tab = "info";
+  function openClass(code, t) {
+    flushSave();
+    return Promise.all([ST.get(code), ST.sessions(code)]).then(function (r) {
+      if (!r[0]) { toast("강의실을 찾지 못했어요"); return; }
+      M = r[0]; mds = r[1]; curSid = null; imgCache = {};
+      M.days = M.days || [];
+      renderList(M.code);
+      $("empty").hidden = true; $("ed").hidden = false;
+      renderHead(); fillInfo(); renderOutline(); fillBoard(); selectSession(null);
+      switchTab(t || tab);
+    }).catch(fail);
+  }
+  function renderHead() {
+    $("ed-code").textContent = "입장코드 " + M.code + (M.open === false ? " · 입장 닫힘" : "");
+    $("ed-title").textContent = M.title || "(제목 없음)";
+    $("open-class").href = classLink(M.code);
+  }
+  function saveMeta(msg) {
+    return ST.save(M).then(function () {
+      renderHead();
+      var i = listCache.findIndex(function (x) { return x.code === M.code; });
+      if (i > -1) listCache[i] = JSON.parse(JSON.stringify(M)); else listCache.unshift(JSON.parse(JSON.stringify(M)));
+      renderList(M.code);
+      if (msg) toast(msg);
+    }).catch(fail);
+  }
+  function switchTab(t) {
+    tab = t;
+    $("ed-tabs").querySelectorAll("button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-tab") === t); });
+    ["info", "lessons", "board"].forEach(function (x) { $("tab-" + x).hidden = x !== t; });
+    if (t === "lessons" && !curSid) { var f = firstSid(); if (f) selectSession(f); }
+  }
+  $("ed-tabs").addEventListener("click", function (e) { var t = e.target.getAttribute("data-tab"); if (t) { flushSave(); switchTab(t); } });
+
+  /* ---------- 기본 정보 ---------- */
+  function fillInfo() {
+    $("f-code").value = M.code; $("f-code").readOnly = true; $("code-change").hidden = false;
+    $("f-title").value = M.title || ""; $("f-sub").value = M.subtitle || ""; $("f-survey").value = M.surveyUrl || "";
+    $("f-open").checked = M.open !== false; openText();
+    $("link").textContent = classLink(M.code);
+  }
+  function openText() { $("f-open-t").textContent = $("f-open").checked ? "수강생이 들어올 수 있어요" : "지금은 입장할 수 없어요"; }
+  $("f-open").addEventListener("change", openText);
+  $("tab-info").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var title = $("f-title").value.trim();
+    if (!title) { $("f-title").focus(); return; }
+    M.title = title; M.subtitle = $("f-sub").value.trim(); M.surveyUrl = $("f-survey").value.trim(); M.open = $("f-open").checked;
+    saveMeta("저장했어요");
+  });
+  $("copy-link").addEventListener("click", function () {
+    var t = classLink(M.code);
+    if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { toast("입장 링크를 복사했어요"); }, function () { toast(t); }); else toast(t);
+  });
+  $("qr-btn").addEventListener("click", function () {
+    var t = classLink(M.code);
+    $("qr-url").textContent = t.replace(/^https?:\/\//, ""); $("qr-code").textContent = "입장코드 " + M.code;
+    try { var q = qrcode(0, "M"); q.addData(t); q.make(); $("qr").innerHTML = q.createSvgTag({ cellSize: 6, margin: 0, scalable: true }); } catch (e) { $("qr").innerHTML = ""; }
+    $("qr-dlg").showModal();
+  });
+  $("qr-dlg").querySelector("[data-close]").addEventListener("click", function () { $("qr-dlg").close(); });
+
+  $("code-change").addEventListener("click", function () {
+    var old = M.code;
+    askCode("입장코드 바꾸기", "지금 코드 " + old + " 는 더 이상 쓸 수 없게 돼요. 소통 보드 글은 그대로 남아요.").then(function (code) {
+      if (!code) return;
+      flushSave();
+      return ST.copy(old, code).then(function () { return ST.remove(old); }).then(function () {
+        listCache = listCache.filter(function (x) { return x.code !== old; });
+        return loadList(code);
+      }).then(function () { openClass(code, "info"); toast("입장코드를 " + code + " 로 바꿨어요"); });
+    }).catch(fail);
+  });
+  $("dup-btn").addEventListener("click", function () {
+    var from = M.code;
+    askCode("새 기수로 복제", "교안과 설정을 그대로 복사해 새 입장코드의 강의실을 만들어요. 소통 보드는 비어 있는 새 보드가 돼요.").then(function (code) {
+      if (!code) return;
+      flushSave();
+      return ST.copy(from, code).then(function (m) {
+        m.open = true; if (m.board) m.board.id = code.toLowerCase();
+        m.title = m.title + " (복사본)";
+        return ST.save(m);
+      }).then(function () { return loadList(code); }).then(function () { openClass(code, "info"); toast("복제했어요. 제목과 부제를 고쳐 주세요"); });
+    }).catch(fail);
+  });
+  $("del-btn").addEventListener("click", function () {
+    ask({ title: "강의실을 삭제할까요?", text: "‘" + M.title + "’ 의 교안과 이미지가 모두 지워지고 되돌릴 수 없어요. 소통 보드 글은 남아요.", ok: "삭제", danger: true }).then(function (y) {
+      if (!y) return;
+      var code = M.code; curSid = null; dirty = false;
+      return ST.remove(code).then(function () {
+        listCache = listCache.filter(function (x) { return x.code !== code; });
+        M = null; $("ed").hidden = true; $("empty").hidden = false; renderList(); toast("삭제했어요");
+      });
+    }).catch(fail);
+  });
+
+  /* ---------- 교안: 회차·차시 목록 ---------- */
+  function firstSid() { for (var d = 0; d < M.days.length; d++) if ((M.days[d].sessions || [])[0]) return M.days[d].sessions[0].id; return null; }
+  function findS(sid) {
+    for (var d = 0; d < M.days.length; d++) { var ss = M.days[d].sessions || []; for (var i = 0; i < ss.length; i++) if (ss[i].id === sid) return { d: d, i: i, s: ss[i] }; }
+    return null;
+  }
+  function renderOutline() {
+    $("outline").innerHTML = M.days.map(function (d, di) {
+      return '<div class="ol-day"><div class="ol-dh"><input value="' + esc(d.title) + '" data-dtitle="' + di + '" aria-label="회차 이름" maxlength="30">' +
+        '<button class="mini" data-dmv="' + di + '|-1" title="위로">↑</button><button class="mini" data-dmv="' + di + '|1" title="아래로">↓</button><button class="mini" data-ddel="' + di + '" title="회차 삭제">✕</button></div>' +
+        (d.sessions || []).map(function (s) {
+          return '<div class="ol-s' + (s.id === curSid ? " on" : "") + '"><button class="t" data-sel="' + esc(s.id) + '">' + esc(s.title) + "</button>" +
+            '<button class="mini" data-smv="' + esc(s.id) + '|-1" title="위로">↑</button><button class="mini" data-smv="' + esc(s.id) + '|1" title="아래로">↓</button><button class="mini" data-sdel="' + esc(s.id) + '" title="차시 삭제">✕</button></div>';
+        }).join("") +
+        '<button class="ol-add" data-sadd="' + di + '">＋ 차시 추가</button></div>';
+    }).join("") || '<p class="muted" style="font-size:14px">회차를 추가해 주세요.</p>';
+  }
+  $("outline").addEventListener("change", function (e) {
+    var di = e.target.getAttribute("data-dtitle"); if (di == null) return;
+    M.days[+di].title = e.target.value.trim() || (+di + 1) + "회차"; saveMeta();
+  });
+  $("outline").addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    var v;
+    if ((v = b.getAttribute("data-sel"))) { flushSave(); selectSession(v); return; }
+    if ((v = b.getAttribute("data-dmv"))) {
+      var p = v.split("|"), a = +p[0], t = a + +p[1];
+      if (t < 0 || t >= M.days.length) return;
+      var x = M.days.splice(a, 1)[0]; M.days.splice(t, 0, x); renderOutline(); saveMeta(); return;
+    }
+    if ((v = b.getAttribute("data-ddel")) != null) {
+      var day = M.days[+v];
+      ask({ title: "‘" + day.title + "’ 를 삭제할까요?", text: "안에 있는 차시 " + (day.sessions || []).length + "개와 교안도 함께 지워져요.", ok: "삭제", danger: true }).then(function (y) {
+        if (!y) return;
+        (day.sessions || []).forEach(function (s) { ST.deleteSession(M.code, s.id).catch(function () {}); if (s.id === curSid) { curSid = null; dirty = false; } });
+        M.days.splice(+v, 1); renderOutline(); if (!curSid) selectSession(null); saveMeta("삭제했어요");
+      });
+      return;
+    }
+    if ((v = b.getAttribute("data-sadd")) != null) {
+      var d = M.days[+v], sid = nid(), n = 0;
+      M.days.forEach(function (dd) { n += (dd.sessions || []).length; });
+      var title = (n + 1) + "차시";
+      (d.sessions = d.sessions || []).push({ id: sid, title: title });
+      mds[sid] = "# " + title + "\n\n";
+      flushSave();
+      ST.saveSession(M.code, sid, mds[sid]).then(function () { return saveMeta(); }).then(function () { selectSession(sid); $("s-title").select(); }).catch(fail);
+      return;
+    }
+    if ((v = b.getAttribute("data-smv"))) {
+      var q = v.split("|"), f = findS(q[0]), dir = +q[1]; if (!f) return;
+      var arr = M.days[f.d].sessions, ni = f.i + dir;
+      if (ni >= 0 && ni < arr.length) { arr.splice(f.i, 1); arr.splice(ni, 0, f.s); }
+      else if (ni < 0 && f.d > 0) { arr.splice(f.i, 1); (M.days[f.d - 1].sessions = M.days[f.d - 1].sessions || []).push(f.s); }
+      else if (ni >= arr.length && f.d < M.days.length - 1) { arr.splice(f.i, 1); (M.days[f.d + 1].sessions = M.days[f.d + 1].sessions || []).unshift(f.s); }
+      else return;
+      renderOutline(); saveMeta(); return;
+    }
+    if ((v = b.getAttribute("data-sdel"))) {
+      var g = findS(v); if (!g) return;
+      ask({ title: "‘" + g.s.title + "’ 를 삭제할까요?", text: "이 차시의 교안이 지워지고 되돌릴 수 없어요.", ok: "삭제", danger: true }).then(function (y) {
+        if (!y) return;
+        if (v === curSid) { curSid = null; dirty = false; }
+        M.days[g.d].sessions.splice(g.i, 1);
+        ST.deleteSession(M.code, v).catch(function () {});
+        renderOutline(); if (!curSid) selectSession(null); saveMeta("삭제했어요");
+      });
+    }
+  });
+  $("add-day").addEventListener("click", function () {
+    M.days.push({ title: (M.days.length + 1) + "회차", sessions: [] }); renderOutline(); saveMeta();
+  });
+
+  /* ---------- 교안 편집기 ---------- */
+  var dirty = false, saveT = null, pvT = null;
+  function setSt(t, cls) { $("save-st").textContent = t; $("save-st").className = "ad-save" + (cls ? " " + cls : ""); }
+  function selectSession(sid) {
+    curSid = sid;
+    renderOutline();
+    $("w").hidden = !sid; $("w-empty").hidden = !!sid;
+    if (!sid) return;
+    var f = findS(sid);
+    $("s-title").value = f ? f.s.title : "";
+    $("md").value = mds[sid] || "";
+    dirty = false; setSt("저장됨");
+    preview();
+  }
+  function flushSave() {
+    clearTimeout(saveT);
+    if (!dirty || !curSid || !M) return Promise.resolve();
+    var sid = curSid, code = M.code, md = $("md").value;
+    mds[sid] = md; dirty = false; setSt("저장하는 중…", "dirty");
+    return ST.saveSession(code, sid, md).then(function () {
+      if (curSid === sid) setSt("저장됨 " + new Date().toTimeString().slice(0, 5));
+    }, function (e) { dirty = true; setSt("저장 실패", "err"); fail(e); });
+  }
+  function changed() {
+    dirty = true; setSt("저장 안 됨", "dirty");
+    clearTimeout(saveT); saveT = setTimeout(flushSave, 1500);
+    clearTimeout(pvT); pvT = setTimeout(preview, 250);
+  }
+  $("md").addEventListener("input", changed);
+  $("s-title").addEventListener("change", function () {
+    var f = findS(curSid); if (!f) return;
+    f.s.title = $("s-title").value.trim() || "차시"; renderOutline(); saveMeta();
+  });
+  document.addEventListener("keydown", function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s" && !$("main").hidden) {
+      e.preventDefault();
+      if (curSid && tab === "lessons") flushSave();
+    }
+  });
+  window.addEventListener("beforeunload", function (e) { if (dirty) { flushSave(); e.preventDefault(); e.returnValue = ""; } });
+
+  function image(id) {
+    return imgCache[id] || (imgCache[id] = ST.getImage(M.code, id).catch(function () { return null; }));
+  }
+  function preview() {
+    if ($("split").classList.contains("nopv")) return;
+    var md = $("md").value, el = $("pv"), sc = el.parentNode.scrollTop;
+    Lesson.render(el, md, { image: image, steps: false, toast: toast });
+    el.parentNode.scrollTop = sc;
+  }
+
+  /* 도구 막대 */
+  function insert(text, selFrom, selLen, replaceSel) {
+    var ta = $("md"), s = ta.selectionStart, e = ta.selectionEnd;
+    if (!replaceSel) { // 블록 넣기는 고른 글자를 지우지 않고 그 줄 끝에 넣어요
+      var nl = ta.value.indexOf("\n", e); s = e = nl < 0 ? ta.value.length : nl;
+      if (s > 0 && ta.value.charAt(s - 1) !== "\n" && text.charAt(0) === "\n") { text = "\n" + text; if (selFrom != null) selFrom++; }
+    }
+    ta.focus();
+    ta.setRangeText(text, s, e, "end");
+    if (selFrom != null) { ta.selectionStart = s + selFrom; ta.selectionEnd = s + selFrom + (selLen || 0); }
+    changed();
+  }
+  function wrap(a, b, ph) {
+    var ta = $("md"), s = ta.selectionStart, e = ta.selectionEnd, sel = ta.value.slice(s, e) || ph;
+    insert(a + sel + b, a.length, sel.length, true);
+  }
+  function nextStep() { var m = $("md").value.match(/^###\s+STEP\s+(\d+)/gim) || []; return m.length + 1; }
+  var T = {
+    h2: function () { insert("\n## 소제목 (10분)\n\n", 4, 3); },
+    step: function () { var n = nextStep(); insert("\n### STEP " + n + " · 할 일 (3분)\n\n설명을 적어요.\n", ("\n### STEP " + n + " · ").length, 2); },
+    bold: function () { wrap("**", "**", "굵은 글자"); },
+    tip: function () { insert("\n> [!TIP] 도움말\n> 내용을 적어요.\n", 18, 7); },
+    warn: function () { insert("\n> [!WARN] 막혔을 때\n> 해결 방법을 적어요.\n", 20, 10); },
+    table: function () { insert("\n| 항목 | 내용 |\n|---|---|\n| | |\n| | |\n"); },
+    quiz: function () { insert("\n```quiz\nQ. 질문을 적어요\n- 보기 1\n- [x] 정답 보기\n- 보기 3\n> 해설을 적어요\n```\n", 12, 6); },
+    link: function () { wrap("[", "](https://)", "링크 글자"); },
+    img: function () { $("img-file").click(); },
+    mdfile: function () { $("md-file").click(); },
+    preview: function () { var on = $("split").classList.toggle("nopv"); $("pv-btn").classList.toggle("on", !on); if (!on) preview(); }
+  };
+  $("tools").addEventListener("click", function (e) { var b = e.target.closest("[data-ins]"); if (b && T[b.getAttribute("data-ins")]) T[b.getAttribute("data-ins")](); });
+
+  /* 이미지: 줄여서 저장 (Firestore 문서 하나에 들어가도록) */
+  function shrink(file) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image(), url = URL.createObjectURL(file);
+      img.onload = function () {
+        URL.revokeObjectURL(url);
+        var w = img.naturalWidth, h = img.naturalHeight, max = 1400, q = 0.85, out;
+        if (w > max) { h = Math.round(h * max / w); w = max; }
+        var cv = document.createElement("canvas");
+        for (var tries = 0; tries < 8; tries++) {
+          cv.width = w; cv.height = h;
+          var ctx = cv.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h); ctx.drawImage(img, 0, 0, w, h);
+          out = cv.toDataURL("image/jpeg", q);
+          if (out.length < 850000) return resolve(out);
+          if (q > 0.6) q -= 0.1; else { w = Math.round(w * 0.8); h = Math.round(h * 0.8); }
+        }
+        reject(new Error("이미지가 너무 커요"));
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error("이미지를 읽지 못했어요")); };
+      img.src = url;
+    });
+  }
+  function uploadImage(file) {
+    if (!file || !/^image\//.test(file.type)) return;
+    if (!curSid) { toast("먼저 차시를 골라 주세요"); return; }
+    toast("이미지를 올리는 중…");
+    shrink(file).then(function (data) { return ST.addImage(M.code, data).then(function (id) { imgCache[id] = Promise.resolve(data); return id; }); })
+      .then(function (id) { insert("\n![이미지 설명](img:" + id + ")\n", 3, 6); toast("이미지를 넣었어요. 설명을 적어 주세요"); })
+      .catch(fail);
+  }
+  $("img-file").addEventListener("change", function (e) { Array.prototype.forEach.call(e.target.files, uploadImage); e.target.value = ""; });
+  $("md").addEventListener("paste", function (e) {
+    var items = (e.clipboardData && e.clipboardData.items) || [], found = false;
+    Array.prototype.forEach.call(items, function (it) { if (it.kind === "file" && /^image\//.test(it.type)) { found = true; uploadImage(it.getAsFile()); } });
+    if (found) e.preventDefault();
+  });
+  $("md").addEventListener("dragover", function (e) { e.preventDefault(); $("md").classList.add("drop"); });
+  $("md").addEventListener("dragleave", function () { $("md").classList.remove("drop"); });
+  $("md").addEventListener("drop", function (e) {
+    $("md").classList.remove("drop");
+    var files = e.dataTransfer && e.dataTransfer.files; if (!files || !files.length) return;
+    e.preventDefault();
+    Array.prototype.forEach.call(files, function (f) { if (/^image\//.test(f.type)) uploadImage(f); else if (/\.(md|markdown|txt)$/i.test(f.name)) loadMd(f); });
+  });
+  function loadMd(file) {
+    var r = new FileReader();
+    r.onload = function () {
+      var text = String(r.result || "");
+      var go = $("md").value.trim().length > 20
+        ? ask({ title: "지금 내용을 바꿀까요?", text: "‘" + file.name + "’ 내용으로 이 차시 교안을 바꿔요. 지금 쓴 내용은 사라져요.", ok: "바꾸기", danger: true })
+        : Promise.resolve(true);
+      go.then(function (y) {
+        if (!y) return;
+        $("md").value = text; changed();
+        var t = text.match(/^#\s+(.+)$/m);
+        if (t) { $("s-title").value = Lesson.strip(t[1]); $("s-title").dispatchEvent(new Event("change")); }
+        toast("불러왔어요");
+      });
+    };
+    r.readAsText(file, "utf-8");
+  }
+  $("md-file").addEventListener("change", function (e) { if (e.target.files[0]) loadMd(e.target.files[0]); e.target.value = ""; });
+
+  /* ---------- 소통 보드 설정 ---------- */
+  function fillBoard() {
+    var b = M.board;
+    $("b-on").checked = !!b;
+    $("b-fields").hidden = !b;
+    b = b || { id: M.code.toLowerCase(), title: "소통 보드", color: COLORS[0], columns: ["공지사항", "질문게시판", "작품 자랑", "정보 공유"] };
+    $("b-title").value = b.title || ""; $("b-color").value = b.color || COLORS[0]; $("b-id").value = b.id || M.code.toLowerCase();
+    renderCols(b.columns || []);
+    $("open-board").hidden = !M.board;
+    $("open-board").href = "board.html?code=" + encodeURIComponent(M.code);
+  }
+  function renderCols(cols) {
+    $("cols").innerHTML = cols.map(function (c, i) {
+      return '<div class="col-row"><input value="' + esc(c) + '" maxlength="30" aria-label="칸 이름"><button type="button" class="mini" data-cmv="' + i + '|-1">↑</button><button type="button" class="mini" data-cmv="' + i + '|1">↓</button><button type="button" class="mini" data-cdel="' + i + '">✕</button></div>';
+    }).join("");
+  }
+  function readCols() { return Array.prototype.map.call($("cols").querySelectorAll("input"), function (i) { return i.value.trim(); }); }
+  $("swatches").innerHTML = COLORS.map(function (c) { return '<button type="button" style="background:' + c + '" data-color="' + c + '" aria-label="' + c + '"></button>'; }).join("");
+  $("swatches").addEventListener("click", function (e) { var c = e.target.getAttribute("data-color"); if (c) $("b-color").value = c; });
+  $("b-on").addEventListener("change", function () { $("b-fields").hidden = !$("b-on").checked; });
+  $("add-col").addEventListener("click", function () { var c = readCols(); c.push("새 칸"); renderCols(c); var ins = $("cols").querySelectorAll("input"); ins[ins.length - 1].select(); });
+  $("cols").addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    var c = readCols(), v;
+    if ((v = b.getAttribute("data-cdel")) != null) { c.splice(+v, 1); renderCols(c); }
+    if ((v = b.getAttribute("data-cmv"))) { var p = v.split("|"), a = +p[0], t = a + +p[1]; if (t < 0 || t >= c.length) return; var x = c.splice(a, 1)[0]; c.splice(t, 0, x); renderCols(c); }
+  });
+  $("tab-board").addEventListener("submit", function (e) {
+    e.preventDefault();
+    if (!$("b-on").checked) { M.board = null; saveMeta("소통 보드를 껐어요"); fillBoard(); return; }
+    var cols = readCols().filter(Boolean), id = $("b-id").value.trim().toLowerCase();
+    if (!cols.length) { toast("칸을 하나 이상 만들어 주세요"); return; }
+    if (!/^[a-z0-9-]{3,40}$/.test(id)) { toast("보드 주소 이름은 영문 소문자·숫자·- 3~40자예요"); return; }
+    M.board = { id: id, title: $("b-title").value.trim() || "소통 보드", color: $("b-color").value, columns: cols };
+    saveMeta("저장했어요"); fillBoard();
+  });
+  $("open-board").addEventListener("click", function () {
+    try { if (!localStorage.getItem("cr:name")) localStorage.setItem("cr:name", "강사"); } catch (e) {}
+    setLS("cr:code", M.code);
+  });
+  $("open-class").addEventListener("click", function () { flushSave(); });
+})();

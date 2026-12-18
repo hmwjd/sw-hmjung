@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>관리자 · 배움터</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/classroom.css">
+<link rel="stylesheet" href="assets/admin.css">
+</head>
+<body data-page="admin" class="admin">
+
+<header class="ad-top">
+  <a class="logo" href="index.html"><span class="logo-mark">배</span><span id="site-name">배움터</span></a>
+  <span class="ad-badge">관리자</span>
+  <span class="ad-mode" id="mode"></span>
+  <span class="sp"></span>
+  <span class="muted" id="who" style="font-size:14px"></span>
+  <button class="btn btn-ghost btn-sm" id="logout" hidden>로그아웃</button>
+</header>
+
+<!-- 로그인 -->
+<main class="gate" id="login" hidden>
+  <form class="gate-card" id="login-form">
+    <div class="eyebrow">Admin</div>
+    <h1>관리자 로그인</h1>
+    <p id="login-desc"></p>
+    <div id="login-demo" hidden>
+      <label for="l-code">강사 코드</label>
+      <input id="l-code" type="password" autocomplete="off">
+    </div>
+    <button class="btn btn-primary" type="submit" id="login-btn">로그인</button>
+    <div class="gate-err" id="l-err" role="alert"></div>
+  </form>
+</main>
+
+<!-- 관리 화면 -->
+<div class="ad" id="main" hidden>
+  <aside class="ad-list">
+    <button class="btn btn-primary" id="new-btn" style="width:100%;justify-content:center">＋ 새 강의실</button>
+    <h3>내 강의실</h3>
+    <div id="db-list"></div>
+    <h3 id="file-h">파일로 만든 강의실</h3>
+    <div id="file-list"></div>
+  </aside>
+
+  <section class="ad-edit" id="editor">
+    <div class="ad-empty" id="empty">
+      <h2>강의실을 고르거나 새로 만들어 주세요</h2>
+      <p class="muted">강의실마다 입장코드, 교안(회차·차시), 소통 보드를 따로 관리할 수 있어요.</p>
+    </div>
+
+    <div id="ed" hidden>
+      <div class="ad-ed-head">
+        <div>
+          <small class="muted" id="ed-code"></small>
+          <h2 id="ed-title"></h2>
+        </div>
+        <span class="sp"></span>
+        <a class="btn btn-ghost btn-sm" id="open-class" target="_blank" rel="noopener">강의실 보기 ↗</a>
+      </div>
+      <div class="seg ad-tabs" id="ed-tabs">
+        <button data-tab="info" class="on">기본 정보</button>
+        <button data-tab="lessons">교안</button>
+        <button data-tab="board">소통 보드</button>
+      </div>
+
+      <!-- 기본 정보 -->
+      <form class="ad-pane card" id="tab-info" autocomplete="off">
+        <div class="ad-grid">
+          <label>입장코드 <small>영문·숫자·- 4~20자</small>
+            <div class="row"><input id="f-code" required maxlength="20" pattern="[A-Za-z0-9\-]{4,20}" style="text-transform:uppercase;letter-spacing:.08em;font-weight:700">
+            <button type="button" class="btn btn-ghost btn-sm" id="code-change" hidden>코드 바꾸기</button></div>
+          </label>
+          <label>입장 허용
+            <span class="switch"><input type="checkbox" id="f-open" checked><i></i><span id="f-open-t">수강생이 들어올 수 있어요</span></span>
+          </label>
+          <label class="full">강의 제목 <input id="f-title" required maxlength="80" placeholder="예: 한글(HWP) 문서 만들기"></label>
+          <label class="full">부제 <input id="f-sub" maxlength="80" placeholder="예: OO 평생학습관 · 2027 봄 기수"></label>
+          <label class="full">만족도 조사 링크 <input id="f-survey" type="url" maxlength="300" placeholder="https://forms.gle/… (없으면 비워 두세요)"></label>
+        </div>
+        <div class="ad-link" id="link-box">
+          <div><b>수강생 입장 링크</b><code id="link"></code></div>
+          <button type="button" class="btn btn-ghost btn-sm" id="copy-link">복사</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="qr-btn">QR 크게</button>
+        </div>
+        <div class="ad-actions">
+          <button class="btn btn-primary" type="submit">저장</button>
+          <button type="button" class="btn btn-ghost" id="dup-btn">새 기수로 복제</button>
+          <span class="sp"></span>
+          <button type="button" class="btn btn-ghost danger" id="del-btn">강의실 삭제</button>
+        </div>
+      </form>
+
+      <!-- 교안 -->
+      <div class="ad-pane" id="tab-lessons" hidden>
+        <div class="ad-lessons">
+          <div class="ad-outline card">
+            <div id="outline"></div>
+            <button class="btn btn-ghost btn-sm" id="add-day" style="width:100%;justify-content:center;margin-top:10px">＋ 회차 추가</button>
+          </div>
+          <div class="ad-writer card" id="writer">
+            <div class="ad-empty" id="w-empty"><p class="muted">왼쪽에서 차시를 고르거나 추가해 주세요.</p></div>
+            <div id="w" hidden>
+              <div class="ad-w-head">
+                <input id="s-title" maxlength="80" aria-label="차시 제목" placeholder="차시 제목">
+                <span class="ad-save" id="save-st">저장됨</span>
+              </div>
+              <div class="ad-tools" id="tools">
+                <button data-ins="h2" title="큰 제목">큰 제목</button>
+                <button data-ins="step" title="STEP 제목 (워크시트 진도)">STEP</button>
+                <button data-ins="bold" title="굵게"><b>가</b></button>
+                <button data-ins="img" title="이미지 올리기">🖼 이미지</button>
+                <button data-ins="tip">💡 도움말</button>
+                <button data-ins="warn">⚠️ 주의</button>
+                <button data-ins="table">표</button>
+                <button data-ins="quiz">퀴즈</button>
+                <button data-ins="link">링크</button>
+                <span class="sp"></span>
+                <button data-ins="mdfile" title=".md 파일 불러오기">파일 불러오기</button>
+                <button data-ins="preview" id="pv-btn" class="on">미리보기</button>
+              </div>
+              <div class="ad-split" id="split">
+                <textarea id="md" spellcheck="false" placeholder="여기에 교안을 써요. 캡처 이미지는 Ctrl+V로 바로 붙여 넣을 수 있어요."></textarea>
+                <div class="ad-preview"><article class="doc" id="pv"></article></div>
+              </div>
+              <div class="muted" style="font-size:13px;margin-top:8px">쓰는 동안 자동 저장돼요 · <b>Ctrl+S</b> 바로 저장 · 캡처 이미지는 <b>Ctrl+V</b>로 붙여 넣기</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 소통 보드 -->
+      <form class="ad-pane card" id="tab-board" hidden>
+        <label class="switch" style="margin-bottom:14px"><input type="checkbox" id="b-on"><i></i><span>이 강의실에서 소통 보드 쓰기</span></label>
+        <div id="b-fields">
+          <div class="ad-grid">
+            <label class="full">보드 이름 <input id="b-title" maxlength="60"></label>
+            <label>배경색 <div class="row"><input id="b-color" type="color"><div class="swatches" id="swatches"></div></div></label>
+            <label>보드 주소 이름 <small>바꾸면 빈 보드가 새로 생겨요</small><input id="b-id" maxlength="40" pattern="[a-z0-9\-]{3,40}"></label>
+          </div>
+          <h3 style="font-size:16px;margin:18px 0 8px">칸 (왼쪽부터 순서대로)</h3>
+          <div id="cols"></div>
+          <button type="button" class="btn btn-ghost btn-sm" id="add-col">＋ 칸 추가</button>
+        </div>
+        <div class="ad-actions">
+          <button class="btn btn-primary" type="submit">저장</button>
+          <a class="btn btn-ghost" id="open-board" target="_blank" rel="noopener">보드 열기 ↗</a>
+        </div>
+      </form>
+    </div>
+  </section>
+</div>
+
+<dialog class="compose" id="ask">
+  <form method="dialog" id="ask-form">
+    <h2 id="ask-h"></h2>
+    <p class="muted" id="ask-p" style="margin:0"></p>
+    <input id="ask-in" hidden>
+    <div class="gate-err" id="ask-err"></div>
+    <div class="row"><button type="button" class="btn btn-ghost" id="ask-no">취소</button><button class="btn btn-primary" id="ask-ok">확인</button></div>
+  </form>
+</dialog>
+
+<dialog id="qr-dlg" style="max-width:560px">
+  <div class="dlg-head"><strong>휴대폰 카메라로 찍어서 입장하세요</strong><button class="close-x" data-close aria-label="닫기">×</button></div>
+  <div class="share-body">
+    <div class="qr" id="qr"></div>
+    <div class="share-url" id="qr-url"></div>
+    <p style="font-size:28px;font-weight:800;letter-spacing:.12em;margin:16px 0 0" id="qr-code"></p>
+  </div>
+</dialog>
+
+<input type="file" id="img-file" accept="image/*" hidden>
+<input type="file" id="md-file" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden>
+<div class="toast" id="toast"></div>
+
+<script src="data/site-data.js"></script>
+<script src="data/classes.js"></script>
+<script src="data/firebase-config.js"></script>
+<script src="assets/common.js"></script>
+<script src="assets/vendor/marked.min.js"></script>
+<script src="assets/vendor/qrcode.js"></script>
+<script src="assets/fb.js"></script>
+<script src="assets/class-store.js"></script>
+<script src="assets/lesson.js"></script>
+<script src="assets/admin.js"></script>
+</body>
+</html>
