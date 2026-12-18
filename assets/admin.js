@@ -203,6 +203,7 @@
     return Promise.all([ST.get(code), ST.sessions(code)]).then(function (r) {
       if (!r[0]) { toast("강의실을 찾지 못했어요"); return; }
       M = r[0]; mds = r[1]; curSid = null; imgCache = {};
+      $("site-pane").hidden = true; $("site-btn").classList.remove("on");
       M.days = M.days || [];
       renderList(M.code);
       $("empty").hidden = true; $("ed").hidden = false;
@@ -624,4 +625,38 @@
     setLS("cr:code", M.code);
   });
   $("open-class").addEventListener("click", function () { flushSave(); });
+
+  /* ---------- 사이트 정보 (Firebase settings/site) ---------- */
+  var SS = [["ss-name", "name"], ["ss-tagline", "tagline"]], ST_ = [["ss-t-name", "name"], ["ss-t-title", "title"], ["ss-t-intro", "intro"], ["ss-t-email", "email"], ["ss-t-phone", "phone"]];
+  function fillSite(v) {
+    SS.forEach(function (f) { $(f[0]).value = v[f[1]] || ""; });
+    ST_.forEach(function (f) { $(f[0]).value = (v.instructor || {})[f[1]] || ""; });
+  }
+  $("site-btn").addEventListener("click", function () {
+    flushSave();
+    M = null; curSid = null; editing = false;
+    $("ed").hidden = true; $("empty").hidden = true; $("site-pane").hidden = false; $("site-btn").classList.add("on");
+    renderList();
+    fillSite(window.siteSettings.current());
+    $("ss-st").textContent = "불러오는 중…";
+    window.siteSettings.load({ anonymous: false }).then(function (v) {
+      if (v) fillSite(v);
+      $("ss-st").textContent = v ? "" : "아직 저장한 적이 없어서 기본값이 들어 있어요";
+    }, function (e) { console.error(e); $("ss-st").textContent = "저장된 값을 불러오지 못했어요"; });
+  });
+  $("site-pane").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var v = { instructor: {} };
+    SS.forEach(function (f) { v[f[1]] = $(f[0]).value.trim(); });
+    ST_.forEach(function (f) { v.instructor[f[1]] = $(f[0]).value.trim(); });
+    if (!v.name) { $("ss-name").focus(); return; }
+    $("ss-st").textContent = "저장하는 중…";
+    window.siteSettings.save(v).then(function () {
+      $("ss-st").textContent = "저장됨 " + new Date().toTimeString().slice(0, 5);
+      toast("사이트 정보를 저장했어요");
+    }, function (err) {
+      $("ss-st").textContent = "저장 실패";
+      fail(/permission/i.test(String(err && (err.code || err.message))) ? new Error("저장할 권한이 없어요. Firebase 규칙을 새로 게시했는지 확인해 주세요.") : err);
+    });
+  });
 })();

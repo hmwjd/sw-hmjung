@@ -40,6 +40,7 @@
 <div class="mg" id="main" hidden>
   <aside class="mg-list">
     <button class="btn btn-primary" id="new-btn" style="width:100%;justify-content:center">＋ 새 강의실</button>
+    <button class="btn btn-ghost" id="site-btn" style="width:100%;justify-content:center;margin-top:8px">⚙️ 사이트 정보</button>
     <div class="mg-list-h"><h3>내 강의실 <span id="db-count"></span></h3><button class="mini" id="reload-list" title="목록 새로 불러오기">↻</button></div>
     <input class="mg-filter" id="list-q" type="search" placeholder="제목·입장코드 찾기" aria-label="강의실 찾기">
     <div id="db-list"></div>
@@ -52,6 +53,27 @@
       <h2>강의실을 고르거나 새로 만들어 주세요</h2>
       <p class="muted">강의실마다 입장코드, 교안(회차·차시), 소통 보드를 따로 관리할 수 있어요.</p>
     </div>
+
+    <!-- 사이트 정보 -->
+    <form class="mg-pane card" id="site-pane" hidden autocomplete="off">
+      <div class="mg-ed-head" style="margin-bottom:6px"><div><small class="muted">모든 페이지 공통</small><h2>⚙️ 사이트 정보</h2></div></div>
+      <p class="muted" style="margin:0 0 18px;font-size:15px">홈 화면, 모든 페이지 맨 아래, 강사 소개 칸에 보이는 내용이에요. 저장하면 바로 반영돼요.</p>
+      <div class="mg-grid">
+        <label>사이트 이름 <small>왼쪽 위 로고</small><input id="ss-name" maxlength="30" required></label>
+        <label>첫 화면 큰 문구<input id="ss-tagline" maxlength="60"></label>
+        <label>강사 이름<input id="ss-t-name" maxlength="30"></label>
+        <label>직함 <small>예: 디지털 활용 교육 강사</small><input id="ss-t-title" maxlength="40"></label>
+        <label class="full">강사 소개 <small>홈 화면에 한두 줄</small><textarea id="ss-t-intro" maxlength="300" rows="3"></textarea></label>
+        <label>문의 메일<input id="ss-t-email" type="email" maxlength="80" placeholder="비워 두면 표시하지 않아요"></label>
+        <label>전화번호<input id="ss-t-phone" maxlength="30" placeholder="비워 두면 표시하지 않아요"></label>
+      </div>
+      <p class="muted" style="font-size:13px;margin:14px 0 0">공개 홈페이지라 누구나 볼 수 있어요. 개인 번호 대신 업무용 연락처를 적는 것도 방법이에요.</p>
+      <div class="mg-actions">
+        <button class="btn btn-primary" type="submit">저장</button>
+        <a class="btn btn-ghost" href="index.html" target="_blank" rel="noopener">홈 화면 보기 ↗</a>
+        <span class="mg-save" id="ss-st"></span>
+      </div>
+    </form>
 
     <div id="ed" hidden>
       <div class="mg-ed-head">
@@ -200,10 +222,11 @@
 <script src="data/site-data.js"></script>
 <script src="data/classes.js"></script>
 <script src="data/firebase-config.js"></script>
+<script src="assets/fb.js"></script>
+<script src="assets/site-settings.js"></script>
 <script src="assets/common.js"></script>
 <script src="assets/vendor/marked.min.js"></script>
 <script src="assets/vendor/qrcode.js"></script>
-<script src="assets/fb.js"></script>
 <script src="assets/class-store.js"></script>
 <script src="assets/lesson.js"></script>
 <script src="assets/admin.js"></script>

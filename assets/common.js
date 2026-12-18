@@ -20,31 +20,38 @@
   ];
 
   var header = document.getElementById("site-header");
-  if (header) {
-    header.className = "site-header";
-    header.innerHTML =
-      '<div class="wrap">' +
-      '<a class="logo" href="index.html"><span class="logo-mark">배</span>' + esc(S.name || "배움터") + "</a>" +
-      '<button class="menu-btn" aria-label="메뉴 열기">메뉴</button>' +
-      '<nav class="nav">' +
-      nav.map(function (n, i) {
-        return '<a href="' + n.href + '"' + (n.id === page ? ' class="active"' : "") + '><span class="num">0' + (i + 1) + "</span>" + n.label + "</a>";
-      }).join("") +
-      "</nav></div>";
-    header.querySelector(".menu-btn").addEventListener("click", function () {
-      header.querySelector(".nav").classList.toggle("open");
-    });
-  }
-
   var footer = document.getElementById("site-footer");
-  if (footer) {
-    var t = S.instructor || {};
-    footer.className = "site-footer";
-    footer.innerHTML =
-      '<div class="wrap"><span>© ' + new Date().getFullYear() + " " + esc(S.name || "") + " · " + esc(t.name || "") + "</span>" +
-      "<span>" + (t.email ? '문의 <a href="mailto:' + esc(t.email) + '">' + esc(t.email) + "</a>" : "") +
-      (t.phone ? " · " + esc(t.phone) : "") + ' · <a href="admin.html" style="color:inherit">관리자</a></span></div>';
+  var baseTitle = document.title;
+  function draw() {
+    S = window.SITE || {};
+    if (header) {
+      header.className = "site-header";
+      var open = header.querySelector(".nav.open");
+      header.innerHTML =
+        '<div class="wrap">' +
+        '<a class="logo" href="index.html"><span class="logo-mark">' + esc((S.name || "배움터").charAt(0)) + "</span>" + esc(S.name || "배움터") + "</a>" +
+        '<button class="menu-btn" aria-label="메뉴 열기">메뉴</button>' +
+        '<nav class="nav' + (open ? " open" : "") + '">' +
+        nav.map(function (n, i) {
+          return '<a href="' + n.href + '"' + (n.id === page ? ' class="active"' : "") + '><span class="num">0' + (i + 1) + "</span>" + n.label + "</a>";
+        }).join("") +
+        "</nav></div>";
+      header.querySelector(".menu-btn").addEventListener("click", function () {
+        header.querySelector(".nav").classList.toggle("open");
+      });
+    }
+    if (footer) {
+      var t = S.instructor || {};
+      footer.className = "site-footer";
+      footer.innerHTML =
+        '<div class="wrap"><span>© ' + new Date().getFullYear() + " " + esc(S.name || "") + (t.name ? " · " + esc(t.name) : "") + "</span>" +
+        "<span>" + (t.email ? '문의 <a href="mailto:' + esc(t.email) + '">' + esc(t.email) + "</a>" : "") +
+        (t.phone ? (t.email ? " · " : "") + esc(t.phone) : "") + (t.email || t.phone ? " · " : "") + '<a href="admin.html" style="color:inherit">관리자</a></span></div>';
+    }
+    if (S.name && !document.body.classList.contains("in-class")) document.title = baseTitle.replace("배움터", S.name);
+    document.querySelectorAll(".logo-mark").forEach(function (m) { m.textContent = (S.name || "배움터").charAt(0); });
+    var sn = document.getElementById("site-name"); if (sn) sn.textContent = S.name || "배움터";
   }
-
-  if (S.name) document.title = document.title.replace("배움터", S.name);
+  draw();
+  document.addEventListener("site:update", draw);
 })();

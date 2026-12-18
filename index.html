@@ -47,9 +47,13 @@
 <footer id="site-footer"></footer>
 
 <script src="data/site-data.js"></script>
+<script src="data/firebase-config.js"></script>
+<script src="assets/fb.js"></script>
+<script src="assets/site-settings.js"></script>
 <script src="assets/common.js"></script>
 <script>
 (function () {
+  function render() {
   var S = window.SITE, T = S.instructor || {};
   document.getElementById("hero-teacher").textContent = [T.name, T.title].filter(Boolean).join(" · ");
   document.getElementById("hero-title").textContent = S.tagline || S.name;
@@ -86,6 +90,9 @@
     '<div style="font-size:15px">' + (T.email ? '✉️ <a href="mailto:' + esc(T.email) + '">' + esc(T.email) + "</a>" : "") + (T.phone ? "<br>☎️ " + esc(T.phone) : "") + "</div></div>";
 
   if (window.matchMedia("(max-width:860px)").matches) document.getElementById("bottom").style.gridTemplateColumns = "1fr";
+  }
+  render();
+  document.addEventListener("site:update", render);
 })();
 </script>
 </body>

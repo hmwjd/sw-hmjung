@@ -48,6 +48,9 @@ body.mg-wide .mg-lessons{grid-template-columns:minmax(0,1fr)!important}
 .mg-pane input:focus{outline:0;border-color:var(--primary-2);background:#fff}
 .mg-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .mg-grid .full{grid-column:1/-1}
+.mg-pane textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:#fcfbf8;margin-top:6px;resize:vertical;line-height:1.6}
+.mg-pane textarea:focus{outline:0;border-color:var(--primary-2);background:#fff}
+#site-btn.on{background:#fff;border-color:var(--primary-2);color:var(--primary)}
 .row{display:flex;gap:8px;align-items:center}
 .row input{flex:1}
 .switch{display:flex!important;align-items:center;gap:10px;margin-top:10px;cursor:pointer;font-weight:600!important}
