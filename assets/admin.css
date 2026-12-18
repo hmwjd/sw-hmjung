@@ -50,6 +50,20 @@ body.mg-wide .mg-lessons{grid-template-columns:minmax(0,1fr)!important}
 .mg-grid .full{grid-column:1/-1}
 .mg-pane textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:#fcfbf8;margin-top:6px;resize:vertical;line-height:1.6}
 .mg-pane textarea:focus{outline:0;border-color:var(--primary-2);background:#fff}
+.mg-uploads{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px}
+.mg-up{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:#fcfbf8}
+.mg-up b{display:block;font-size:14px}
+.mg-up small{display:block;color:var(--ink-3);font-size:12.5px;margin:2px 0 10px;line-height:1.5}
+.mg-up-row{display:flex;align-items:center;gap:14px}
+.mg-up-btns{display:flex;flex-direction:column;gap:6px}
+.mg-up-pv{flex:none;width:84px;height:84px;display:grid;place-items:center;background:#fff;border:1px dashed #cfc7b6;color:var(--ink-3);font-size:12px;overflow:hidden;text-align:center}
+.mg-up-pv.logo{border-radius:16px}
+.mg-up-pv.photo{border-radius:50%}
+.mg-up-pv img{width:100%;height:100%;display:block}
+.mg-up-pv.logo img{object-fit:contain}
+.mg-up-pv.photo img{object-fit:cover}
+.mg-up-pv.has{border-style:solid}
+@container ed (max-width:700px){.mg-uploads{grid-template-columns:1fr}}
 #site-btn.on{background:#fff;border-color:var(--primary-2);color:var(--primary)}
 .row{display:flex;gap:8px;align-items:center}
 .row input{flex:1}

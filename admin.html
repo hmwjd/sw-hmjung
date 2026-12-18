@@ -67,6 +67,32 @@
         <label>문의 메일<input id="ss-t-email" type="email" maxlength="80" placeholder="비워 두면 표시하지 않아요"></label>
         <label>전화번호<input id="ss-t-phone" maxlength="30" placeholder="비워 두면 표시하지 않아요"></label>
       </div>
+      <div class="mg-uploads">
+        <div class="mg-up">
+          <b>사이트 로고</b>
+          <small>왼쪽 위 로고와 브라우저 탭 아이콘으로 쓰여요. 정사각형에 가까운 PNG가 좋아요.</small>
+          <div class="mg-up-row">
+            <div class="mg-up-pv logo" id="ss-logo-pv"></div>
+            <div class="mg-up-btns">
+              <button type="button" class="btn btn-ghost btn-sm" id="ss-logo-up">이미지 올리기</button>
+              <button type="button" class="btn btn-ghost btn-sm danger" id="ss-logo-del">지우기</button>
+            </div>
+          </div>
+        </div>
+        <div class="mg-up">
+          <b>강사 사진</b>
+          <small>홈 화면 강사 소개 칸에 동그랗게 보여요. 얼굴이 가운데 오게 정사각형으로 잘려요.</small>
+          <div class="mg-up-row">
+            <div class="mg-up-pv photo" id="ss-photo-pv"></div>
+            <div class="mg-up-btns">
+              <button type="button" class="btn btn-ghost btn-sm" id="ss-photo-up">사진 올리기</button>
+              <button type="button" class="btn btn-ghost btn-sm danger" id="ss-photo-del">지우기</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <input type="file" id="ss-logo-file" accept="image/*" hidden>
+      <input type="file" id="ss-photo-file" accept="image/*" hidden>
       <p class="muted" style="font-size:13px;margin:14px 0 0">공개 홈페이지라 누구나 볼 수 있어요. 개인 번호 대신 업무용 연락처를 적는 것도 방법이에요.</p>
       <div class="mg-actions">
         <button class="btn btn-primary" type="submit">저장</button>

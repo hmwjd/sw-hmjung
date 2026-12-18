@@ -49,7 +49,14 @@
         (t.phone ? (t.email ? " · " : "") + esc(t.phone) : "") + (t.email || t.phone ? " · " : "") + '<a href="admin.html" style="color:inherit">관리자</a></span></div>';
     }
     if (S.name && !document.body.classList.contains("in-class")) document.title = baseTitle.replace("배움터", S.name);
-    document.querySelectorAll(".logo-mark").forEach(function (m) { m.textContent = (S.name || "배움터").charAt(0); });
+    document.querySelectorAll(".logo-mark").forEach(function (m) {
+      m.classList.toggle("has-img", !!S.logo);
+      if (S.logo) m.innerHTML = '<img src="' + esc(S.logo) + '" alt="">'; else m.textContent = (S.name || "배움터").charAt(0);
+    });
+    // 브라우저 탭 아이콘
+    var icon = document.querySelector("link[rel=icon]");
+    if (S.logo) { if (!icon) { icon = document.createElement("link"); icon.rel = "icon"; document.head.appendChild(icon); } icon.href = S.logo; }
+    else if (icon) icon.remove();
     var sn = document.getElementById("site-name"); if (sn) sn.textContent = S.name || "배움터";
   }
   draw();

@@ -628,10 +628,63 @@
 
   /* ---------- 사이트 정보 (Firebase settings/site) ---------- */
   var SS = [["ss-name", "name"], ["ss-tagline", "tagline"]], ST_ = [["ss-t-name", "name"], ["ss-t-title", "title"], ["ss-t-intro", "intro"], ["ss-t-email", "email"], ["ss-t-phone", "phone"]];
+  var siteImg = { logo: "", photo: "" };
   function fillSite(v) {
     SS.forEach(function (f) { $(f[0]).value = v[f[1]] || ""; });
     ST_.forEach(function (f) { $(f[0]).value = (v.instructor || {})[f[1]] || ""; });
+    siteImg.logo = v.logo || ""; siteImg.photo = (v.instructor || {}).photo || "";
+    paintImgs();
   }
+  function paintImgs() {
+    [["logo", "ss-logo-pv", "로고 없음<br>(글자로 표시)"], ["photo", "ss-photo-pv", "사진 없음"]].forEach(function (x) {
+      var el = $(x[1]), v = siteImg[x[0]];
+      el.classList.toggle("has", !!v);
+      el.innerHTML = v ? '<img src="' + esc(v) + '" alt="">' : x[2];
+    });
+    $("ss-logo-del").hidden = !siteImg.logo; $("ss-photo-del").hidden = !siteImg.photo;
+  }
+  /* 이미지 줄이기: 로고는 투명 배경을 살려 PNG(최대 256px), 사진은 가운데를 정사각형으로 잘라 JPEG(480px) */
+  function readImg(file) {
+    return new Promise(function (res, rej) {
+      var img = new Image(), url = URL.createObjectURL(file);
+      img.onload = function () { URL.revokeObjectURL(url); res(img); };
+      img.onerror = function () { URL.revokeObjectURL(url); rej(new Error("이미지를 읽지 못했어요")); };
+      img.src = url;
+    });
+  }
+  function makeLogo(img) {
+    var max = 256, w = img.naturalWidth, h = img.naturalHeight, r = Math.min(1, max / Math.max(w, h));
+    var cv = document.createElement("canvas"); cv.width = Math.round(w * r); cv.height = Math.round(h * r);
+    cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+    var out = cv.toDataURL("image/png");
+    if (out.length > 200000) out = cv.toDataURL("image/webp", 0.9);
+    if (out.length > 200000) out = cv.toDataURL("image/jpeg", 0.85);
+    return out;
+  }
+  function makePhoto(img) {
+    var size = 480, w = img.naturalWidth, h = img.naturalHeight, s = Math.min(w, h);
+    var cv = document.createElement("canvas"); cv.width = cv.height = Math.min(size, s);
+    var ctx = cv.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.drawImage(img, (w - s) / 2, (h - s) / 2, s, s, 0, 0, cv.width, cv.height);
+    return cv.toDataURL("image/jpeg", 0.85);
+  }
+  function hookUpload(kind, maker) {
+    $("ss-" + kind + "-up").addEventListener("click", function () { $("ss-" + kind + "-file").click(); });
+    $("ss-" + kind + "-file").addEventListener("change", function (e) {
+      var f = e.target.files[0]; e.target.value = "";
+      if (!f || !/^image\//.test(f.type)) return;
+      readImg(f).then(function (img) {
+        siteImg[kind] = maker(img); paintImgs();
+        $("ss-st").textContent = "저장을 눌러야 사이트에 반영돼요"; $("ss-st").className = "mg-save dirty";
+      }).catch(fail);
+    });
+    $("ss-" + kind + "-del").addEventListener("click", function () {
+      siteImg[kind] = ""; paintImgs();
+      $("ss-st").textContent = "저장을 눌러야 사이트에 반영돼요"; $("ss-st").className = "mg-save dirty";
+    });
+  }
+  hookUpload("logo", makeLogo);
+  hookUpload("photo", makePhoto);
   $("site-btn").addEventListener("click", function () {
     flushSave();
     M = null; curSid = null; editing = false;
@@ -649,10 +702,11 @@
     var v = { instructor: {} };
     SS.forEach(function (f) { v[f[1]] = $(f[0]).value.trim(); });
     ST_.forEach(function (f) { v.instructor[f[1]] = $(f[0]).value.trim(); });
+    v.logo = siteImg.logo; v.instructor.photo = siteImg.photo;
     if (!v.name) { $("ss-name").focus(); return; }
     $("ss-st").textContent = "저장하는 중…";
     window.siteSettings.save(v).then(function () {
-      $("ss-st").textContent = "저장됨 " + new Date().toTimeString().slice(0, 5);
+      $("ss-st").textContent = "저장됨 " + new Date().toTimeString().slice(0, 5); $("ss-st").className = "mg-save";
       toast("사이트 정보를 저장했어요");
     }, function (err) {
       $("ss-st").textContent = "저장 실패";

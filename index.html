@@ -84,7 +84,7 @@
   }).join("");
 
   // 강사
-  document.getElementById("teacher").innerHTML = '<div class="avatar">' + esc((T.name || "?").charAt(0)) + "</div><div>" +
+  document.getElementById("teacher").innerHTML = (T.photo ? '<div class="avatar photo"><img src="' + esc(T.photo) + '" alt="' + esc(T.name || "강사") + ' 사진"></div><div>' : '<div class="avatar">' + esc((T.name || "?").charAt(0)) + "</div><div>") +
     "<strong style=\"font-size:19px\">" + esc(T.name) + '</strong><div class="muted" style="font-size:15px">' + esc(T.title) + "</div>" +
     '<p style="margin:10px 0 8px;color:var(--ink-2);font-size:15px">' + esc(T.intro) + "</p>" +
     '<div style="font-size:15px">' + (T.email ? '✉️ <a href="mailto:' + esc(T.email) + '">' + esc(T.email) + "</a>" : "") + (T.phone ? "<br>☎️ " + esc(T.phone) : "") + "</div></div>";

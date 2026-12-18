@@ -5,11 +5,12 @@
 (function () {
   var KEY = "site:settings";
   var S = window.SITE = window.SITE || {};
-  var FIELDS = ["name", "tagline"], T_FIELDS = ["name", "title", "intro", "email", "phone"];
+  var FIELDS = ["name", "tagline"], T_FIELDS = ["name", "title", "intro", "email", "phone", "photo"];
 
   function apply(v) {
     if (!v) return;
     FIELDS.forEach(function (k) { if (typeof v[k] === "string" && v[k]) S[k] = v[k]; });
+    if (typeof v.logo === "string") S.logo = v.logo; // 빈 값이면 로고를 지운 것
     S.instructor = S.instructor || {};
     var t = v.instructor || {};
     T_FIELDS.forEach(function (k) { if (typeof t[k] === "string") S.instructor[k] = t[k]; });
@@ -24,7 +25,7 @@
     fields: FIELDS, instructorFields: T_FIELDS,
     current: function () {
       var t = S.instructor || {};
-      return { name: S.name || "", tagline: S.tagline || "", instructor: { name: t.name || "", title: t.title || "", intro: t.intro || "", email: t.email || "", phone: t.phone || "" } };
+      return { name: S.name || "", tagline: S.tagline || "", logo: S.logo || "", instructor: { name: t.name || "", title: t.title || "", intro: t.intro || "", email: t.email || "", phone: t.phone || "", photo: t.photo || "" } };
     },
     load: function (opts) {
       if (!window.FIREBASE_CONFIG) {
