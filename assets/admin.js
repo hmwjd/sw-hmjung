@@ -87,16 +87,39 @@
   }
 
   /* ---------- 강의실 목록 ---------- */
+  var listErr = "";
   function loadList(sel) {
+    $("db-list").innerHTML = '<p class="muted" style="font-size:14px;margin:4px">불러오는 중…</p>';
     return ST.list().then(function (list) {
-      listCache = list.sort(function (a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); });
+      listErr = "";
+      listCache = list;
       renderList(sel || (M && M.code));
-    }).catch(fail);
+    }, function (e) {
+      console.error(e);
+      listErr = /permission|insufficient/i.test(String(e && (e.code || e.message)))
+        ? "목록을 볼 권한이 없어요. Firebase 규칙을 게시했는지, 강사 이메일이 맞는지 확인해 주세요."
+        : "목록을 불러오지 못했어요. (" + (e && (e.code || e.message) || "알 수 없는 오류") + ")";
+      renderList(sel || (M && M.code));
+    });
+  }
+  function keepInList(meta) {
+    if (!meta) return;
+    var i = listCache.findIndex(function (x) { return x.code === meta.code; }), copy = JSON.parse(JSON.stringify(meta));
+    if (i > -1) listCache[i] = copy; else listCache.push(copy);
   }
   function renderList(sel) {
-    $("db-list").innerHTML = listCache.map(function (c) {
-      return '<button class="ad-item' + (c.code === sel ? " on" : "") + '" data-open="' + esc(c.code) + '"><b>' + esc(c.title || "(제목 없음)") + "</b><small>" + esc(c.code) + "</small>" + (c.open === false ? '<small class="off">입장 닫힘</small>' : "") + "</button>";
-    }).join("") || '<p class="muted" style="font-size:14px;margin:4px">아직 없어요.</p>';
+    if (M) keepInList(M);
+    listCache.sort(function (a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); });
+    var q = ($("list-q").value || "").trim().toLowerCase();
+    var shown = listCache.filter(function (c) { return !q || ((c.title || "") + " " + c.code).toLowerCase().indexOf(q) > -1; });
+    $("db-count").textContent = listCache.length ? listCache.length + "개" : "";
+    $("db-list").innerHTML = (listErr ? '<div class="ad-err">' + esc(listErr) + '<br><button class="btn btn-ghost btn-sm" data-reload>다시 불러오기</button></div>' : "") +
+      (shown.map(function (c) {
+        return '<div class="ad-item' + (c.code === sel ? " on" : "") + '">' +
+          '<button class="ad-item-main" data-open="' + esc(c.code) + '" title="열어서 수정"><b>' + esc(c.title || "(제목 없음)") + "</b>" +
+          '<small><span class="code">' + esc(c.code) + "</span>" + (c.open === false ? '<span class="off">입장 닫힘</span>' : '<span class="on-t">입장 가능</span>') + "</small></button>" +
+          '<div class="ad-item-act"><button class="mini" data-open="' + esc(c.code) + '">✏️ 수정</button><button class="mini del" data-del="' + esc(c.code) + '">🗑 삭제</button></div></div>';
+      }).join("") || (listErr ? "" : '<p class="muted" style="font-size:14px;margin:4px">' + (q ? "찾는 강의실이 없어요." : "아직 없어요. ＋ 새 강의실을 눌러 만들어 보세요.") + "</p>"));
     var files = window.CLASSES || [];
     $("file-h").hidden = !files.length;
     $("file-list").innerHTML = files.map(function (c) {
@@ -105,7 +128,13 @@
         (done ? '<span class="muted" style="font-size:13px">가져와서 편집 중</span>' : '<button class="btn btn-ghost btn-sm" data-import="' + esc(c.code) + '">가져와서 편집</button>') + "</div>";
     }).join("");
   }
-  $("db-list").addEventListener("click", function (e) { var b = e.target.closest("[data-open]"); if (b) openClass(b.getAttribute("data-open")); });
+  $("db-list").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-open]"); if (b) { openClass(b.getAttribute("data-open")); return; }
+    var d = e.target.closest("[data-del]"); if (d) { deleteClass(d.getAttribute("data-del")); return; }
+    if (e.target.closest("[data-reload]")) loadList();
+  });
+  $("reload-list").addEventListener("click", function () { loadList(); });
+  $("list-q").addEventListener("input", function () { renderList(M && M.code); });
   $("file-list").addEventListener("click", function (e) { var b = e.target.closest("[data-import]"); if (b) importFile(b.getAttribute("data-import"), b); });
 
   var STARTER = function (title) {
@@ -189,8 +218,7 @@
   function saveMeta(msg) {
     return ST.save(M).then(function () {
       renderHead();
-      var i = listCache.findIndex(function (x) { return x.code === M.code; });
-      if (i > -1) listCache[i] = JSON.parse(JSON.stringify(M)); else listCache.unshift(JSON.parse(JSON.stringify(M)));
+      keepInList(M);
       renderList(M.code);
       if (msg) toast(msg);
     }).catch(fail);
@@ -238,6 +266,7 @@
       flushSave();
       return ST.copy(old, code).then(function () { return ST.remove(old); }).then(function () {
         listCache = listCache.filter(function (x) { return x.code !== old; });
+        M = null; curSid = null; editing = false;
         return loadList(code);
       }).then(function () { openClass(code, "info"); toast("입장코드를 " + code + " 로 바꿨어요"); });
     }).catch(fail);
@@ -254,16 +283,29 @@
       }).then(function () { return loadList(code); }).then(function () { openClass(code, "info"); toast("복제했어요. 제목과 부제를 고쳐 주세요"); });
     }).catch(fail);
   });
-  $("del-btn").addEventListener("click", function () {
-    ask({ title: "강의실을 삭제할까요?", text: "‘" + M.title + "’ 의 교안과 이미지가 모두 지워지고 되돌릴 수 없어요. 소통 보드 글은 남아요.", ok: "삭제", danger: true }).then(function (y) {
+  function deleteClass(code) {
+    var c = listCache.filter(function (x) { return x.code === code; })[0] || M || { title: code };
+    ask({ title: "‘" + (c.title || code) + "’ 강의실을 삭제할까요?", text: "입장코드 " + code + " 의 교안과 이미지가 모두 지워지고 되돌릴 수 없어요. 소통 보드 글은 남아요.", ok: "삭제", danger: true }).then(function (y) {
       if (!y) return;
-      var code = M.code; curSid = null; dirty = false;
+      var isOpen = M && M.code === code;
+      if (isOpen) { curSid = null; dirty = false; editing = false; }
       return ST.remove(code).then(function () {
         listCache = listCache.filter(function (x) { return x.code !== code; });
-        M = null; $("ed").hidden = true; $("empty").hidden = false; renderList(); toast("삭제했어요");
+        if (isOpen) { M = null; $("ed").hidden = true; $("empty").hidden = false; }
+        renderList(M && M.code); toast("삭제했어요");
       });
     }).catch(fail);
-  });
+  }
+  $("del-btn").addEventListener("click", function () { if (M) deleteClass(M.code); });
+
+  /* 넓게 쓰기: 왼쪽 목록과 회차 목록을 접어 편집 칸을 넓혀요 */
+  function setWide(on) {
+    document.body.classList.toggle("ad-wide", on);
+    document.querySelectorAll(".wide-btn").forEach(function (b) { b.textContent = on ? "⤡ 목록 보기" : "⤢ 넓게"; });
+    try { localStorage.setItem("ad:wide", on ? "1" : ""); } catch (e) {}
+  }
+  document.addEventListener("click", function (e) { if (e.target.closest(".wide-btn")) setWide(!document.body.classList.contains("ad-wide")); });
+  try { if (localStorage.getItem("ad:wide")) setWide(true); } catch (e) {}
 
   /* ---------- 교안: 회차·차시 목록 ---------- */
   function firstSid() { for (var d = 0; d < M.days.length; d++) if ((M.days[d].sessions || [])[0]) return M.days[d].sessions[0].id; return null; }

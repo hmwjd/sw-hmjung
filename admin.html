@@ -40,7 +40,8 @@
 <div class="ad" id="main" hidden>
   <aside class="ad-list">
     <button class="btn btn-primary" id="new-btn" style="width:100%;justify-content:center">＋ 새 강의실</button>
-    <h3>내 강의실</h3>
+    <div class="ad-list-h"><h3>내 강의실 <span id="db-count"></span></h3><button class="mini" id="reload-list" title="목록 새로 불러오기">↻</button></div>
+    <input class="ad-filter" id="list-q" type="search" placeholder="제목·입장코드 찾기" aria-label="강의실 찾기">
     <div id="db-list"></div>
     <h3 id="file-h">파일로 만든 강의실</h3>
     <div id="file-list"></div>
@@ -108,7 +109,7 @@
               <div id="view-mode">
                 <div class="ad-w-head">
                   <h3 class="ad-s-name" id="s-name"></h3>
-                  <span class="ad-save" id="view-st"></span>
+                  <button class="btn btn-ghost btn-sm wide-btn" type="button">⤢ 넓게</button>
                   <button class="btn btn-primary btn-sm" id="edit-btn">✏️ 편집</button>
                 </div>
                 <div class="ad-view"><article class="doc" id="view"></article></div>
@@ -119,6 +120,7 @@
                 <div class="ad-w-head">
                   <input id="s-title" maxlength="80" aria-label="차시 제목" placeholder="차시 제목 (예: 3차시 · 표 만들기)">
                   <span class="ad-save" id="save-st">저장됨</span>
+                  <button class="btn btn-ghost btn-sm wide-btn" type="button">⤢ 넓게</button>
                   <button class="btn btn-ghost btn-sm" id="cancel-btn">취소</button>
                   <button class="btn btn-primary btn-sm" id="save-btn">💾 저장</button>
                 </div>
