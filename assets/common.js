@@ -15,7 +15,8 @@
   var nav = [
     { id: "typing", href: "typing.html", label: "타자 연습" },
     { id: "courses", href: "courses.html", label: "강의 안내" },
-    { id: "materials", href: "materials.html", label: "교안 자료실" }
+    { id: "materials", href: "materials.html", label: "교안 자료실" },
+    { id: "classroom", href: "classroom.html", label: "강의실 입장" }
   ];
 
   var header = document.getElementById("site-header");

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>강의실 · 배움터</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/classroom.css">
+</head>
+<body data-page="classroom">
+
+<!-- 입장 화면 -->
+<div id="gate-wrap">
+  <header id="site-header"></header>
+  <main class="gate">
+    <form class="gate-card" id="gate" autocomplete="off">
+      <div class="eyebrow">Classroom</div>
+      <h1>강의실 입장</h1>
+      <p>강사님이 알려 준 입장코드와 이름을 적어 주세요.</p>
+      <label for="g-code">입장코드</label>
+      <input id="g-code" required maxlength="30" placeholder="예: HWP2026">
+      <label for="g-name">이름 (소통 보드에 표시돼요)</label>
+      <input id="g-name" required maxlength="20" placeholder="예: 홍길동">
+      <button class="btn btn-primary" type="submit">입장하기</button>
+      <div class="gate-err" id="g-err" role="alert"></div>
+    </form>
+  </main>
+</div>
+
+<!-- 강의실 -->
+<div class="cr" id="app" hidden>
+  <aside class="cr-side" id="side">
+    <div class="cr-brand">
+      <a class="home" href="index.html"><span class="logo-mark">배</span><span id="site-name">배움터</span></a>
+      <h1 id="c-title"></h1>
+      <small id="c-sub"></small>
+    </div>
+    <div class="cr-search">
+      <input id="q" type="search" placeholder="강의 자료 검색" aria-label="강의 자료 검색">
+      <div class="cr-stabs" id="qmode">
+        <button data-m="all" class="on">전체</button><button data-m="title">제목만</button><button data-m="body">내용만</button>
+      </div>
+    </div>
+    <nav class="cr-toc" id="toc"></nav>
+    <div class="cr-side-foot"><span>목차 글자</span><input type="range" id="toc-size" min="12" max="18" value="14" aria-label="목차 글자 크기"><span id="toc-size-v">14px</span></div>
+  </aside>
+
+  <div class="cr-main">
+    <header class="cr-top">
+      <button class="ib icon" id="side-btn" title="목차 열고 닫기" aria-label="목차 열고 닫기">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+      </button>
+      <div class="crumb"><span class="day" id="cb-day"></span><span class="day">/</span><b id="cb-sec"></b></div>
+      <div class="tools">
+        <button class="ib" id="ws-btn" title="워크시트 진도"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg><span class="lbl">워크시트</span><span class="cnt" id="ws-cnt">0/0</span></button>
+        <button class="ib" id="memo-btn" title="메모장"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg><span class="lbl">메모장</span></button>
+        <a class="ib board" id="board-btn" href="board.html" title="소통 보드"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="lbl">소통 보드</span></a>
+        <a class="ib" id="survey-btn" target="_blank" rel="noopener" title="만족도 조사"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/></svg><span class="lbl">만족도 조사</span></a>
+        <button class="ib icon" id="fs-btn" title="전체 화면" aria-label="전체 화면"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+        <button class="ib icon" id="font-btn" title="본문 글자 크기" aria-label="본문 글자 크기"><b style="font-size:13px">가</b><b style="font-size:17px">가</b></button>
+        <button class="ib icon" id="exit-btn" title="강의실 나가기" aria-label="강의실 나가기"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button>
+      </div>
+    </header>
+    <div class="cr-tabs" id="tabs"></div>
+    <div class="cr-scroll" id="scroll">
+      <div class="cr-body">
+        <article class="doc" id="doc"></article>
+        <aside class="cr-otp" id="otp"></aside>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 워크시트 패널 -->
+<aside class="panel" id="ws-panel" aria-label="워크시트">
+  <div class="panel-head"><strong>워크시트 진도</strong><button class="close-x" data-close aria-label="닫기">×</button></div>
+  <div class="panel-body" id="ws-body"></div>
+</aside>
+
+<!-- 메모장 패널 -->
+<aside class="panel" id="memo-panel" aria-label="메모장">
+  <div class="panel-head"><strong>내 메모</strong><button class="close-x" data-close aria-label="닫기">×</button></div>
+  <div class="panel-body"><textarea class="memo" id="memo" placeholder="수업 중에 기억할 내용을 적어 두세요. 이 컴퓨터에 자동 저장돼요."></textarea></div>
+  <div class="panel-foot"><span id="memo-info">자동 저장</span><span class="sp"></span>
+    <button class="btn btn-ghost btn-sm" id="memo-copy">복사</button>
+    <button class="btn btn-ghost btn-sm" id="memo-dl">파일로 저장</button>
+  </div>
+</aside>
+
+<div class="toast" id="toast"></div>
+
+<script src="data/site-data.js"></script>
+<script src="data/classes.js"></script>
+<script src="assets/common.js"></script>
+<script src="assets/vendor/marked.min.js"></script>
+<script src="assets/classroom.js"></script>
+</body>
+</html>

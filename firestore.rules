@@ -1,0 +1,59 @@
+rules_version = '2';
+
+// 배움터 소통 보드 보안 규칙
+// Firebase 콘솔 → Firestore Database → 규칙(Rules) 탭에 이 내용을 통째로 붙여 넣고 [게시]하세요.
+// 아래 teacherEmails 목록은 data/firebase-config.js 의 TEACHER_EMAILS 와 같게 맞춰 주세요.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function teacherEmails() { return ['teacher@gmail.com']; }
+    function isTeacher() {
+      return signedIn() && request.auth.token.get('email', '') in teacherEmails();
+    }
+    function onlyChanged(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+    function validText(d) {
+      return d.body is string && d.body.size() > 0 && d.body.size() <= 3000
+        && d.title is string && d.title.size() <= 100
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 30;
+    }
+
+    match /boards/{boardId}/posts/{postId} {
+      allow read: if signedIn();
+
+      // 누구나(입장한 수강생) 글쓰기. 강사 표시와 고정은 강사만.
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.teacher == isTeacher()
+        && request.resource.data.pinned == false
+        && request.resource.data.commentCount == 0
+        && request.resource.data.column is int
+        && validText(request.resource.data);
+
+      allow update: if isTeacher()
+        // 내 글 고치기
+        || (signedIn() && resource.data.uid == request.auth.uid
+            && onlyChanged(['title', 'body', 'edited']) && validText(request.resource.data))
+        // 공감 누르기
+        || (signedIn() && onlyChanged(['reactions']))
+        // 댓글 수 맞추기
+        || (signedIn() && onlyChanged(['commentCount'])
+            && request.resource.data.commentCount - resource.data.commentCount in [1, -1]);
+
+      allow delete: if isTeacher() || (signedIn() && resource.data.uid == request.auth.uid);
+
+      match /comments/{commentId} {
+        allow read: if signedIn();
+        allow create: if signedIn()
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.teacher == isTeacher()
+          && request.resource.data.body is string
+          && request.resource.data.body.size() > 0 && request.resource.data.body.size() <= 500;
+        allow delete: if isTeacher() || (signedIn() && resource.data.uid == request.auth.uid);
+      }
+    }
+  }
+}

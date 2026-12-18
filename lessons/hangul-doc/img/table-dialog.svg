@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" font-family="Pretendard,Malgun Gothic,sans-serif">
+<rect width="640" height="360" fill="#e9edf3"/>
+<rect x="150" y="50" width="340" height="260" rx="8" fill="#fff" stroke="#b8c2d0"/>
+<rect x="150" y="50" width="340" height="30" rx="8" fill="#f1f4f8"/><text x="166" y="70" font-size="13" font-weight="700" fill="#222">표 만들기</text>
+<text x="172" y="112" font-size="12" font-weight="700" fill="#2b5aa0">줄/칸</text>
+<text x="180" y="142" font-size="12" fill="#555">줄 개수</text><rect x="250" y="128" width="70" height="24" rx="4" fill="#fff" stroke="#e03c31" stroke-width="2"/><text x="262" y="145" font-size="12" fill="#333">4</text>
+<text x="180" y="176" font-size="12" fill="#555">칸 개수</text><rect x="250" y="162" width="70" height="24" rx="4" fill="#fff" stroke="#e03c31" stroke-width="2"/><text x="262" y="179" font-size="12" fill="#333">3</text>
+<circle cx="334" cy="157" r="11" fill="#e03c31"/><text x="330" y="162" font-size="12" font-weight="700" fill="#fff">1</text>
+<g stroke="#9aa7b8" fill="#f8fafc"><rect x="360" y="122" width="108" height="72"/></g>
+<g stroke="#9aa7b8"><line x1="396" y1="122" x2="396" y2="194"/><line x1="432" y1="122" x2="432" y2="194"/><line x1="360" y1="140" x2="468" y2="140"/><line x1="360" y1="158" x2="468" y2="158"/><line x1="360" y1="176" x2="468" y2="176"/></g>
+<rect x="172" y="212" width="14" height="14" rx="3" fill="#2b5aa0"/><text x="192" y="224" font-size="12" fill="#333">글자처럼 취급</text>
+<rect x="320" y="262" width="70" height="28" rx="5" fill="#2b5aa0"/><text x="337" y="281" font-size="12" fill="#fff">만들기</text>
+<rect x="400" y="262" width="70" height="28" rx="5" fill="#fff" stroke="#c7ced8"/><text x="422" y="281" font-size="12" fill="#333">취소</text>
+<circle cx="404" cy="262" r="11" fill="#e03c31"/><text x="400" y="267" font-size="12" font-weight="700" fill="#fff">2</text>
+</svg>

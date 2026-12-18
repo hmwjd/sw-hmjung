@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>소통 보드 · 배움터</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/classroom.css">
+</head>
+<body class="board-page" data-page="board">
+
+<header class="bd-top">
+  <a class="back" id="back" href="classroom.html">‹ <span class="lbl">강의실로</span></a>
+  <span class="status demo" id="status"><i></i><span id="status-t">연결 중…</span></span>
+  <span class="sp"></span>
+  <input class="bd-search" id="search" type="search" placeholder="보드 검색" aria-label="보드 검색">
+  <button class="pill" id="slide-btn">▶ <span class="lbl">슬라이드쇼</span></button>
+  <button class="pill" id="share-btn">↗ <span class="lbl">링크 복사</span></button>
+  <button class="pill" id="teacher-btn">강사 로그인</button>
+</header>
+
+<div class="bd-head">
+  <small id="bd-sub"></small>
+  <h1 id="bd-title">소통 보드</h1>
+</div>
+<div class="bd-demo" id="demo-note" hidden>
+  데모 모드예요. 지금은 글이 <b>이 브라우저에만</b> 저장되어 다른 사람에게 보이지 않아요.
+  <code>data/firebase-config.js</code>에 Firebase를 연결하면 모두가 실시간으로 함께 써요.
+</div>
+
+<main class="bd-cols" id="cols"></main>
+<button class="fab" id="fab">＋ 게시</button>
+
+<dialog class="compose" id="compose">
+  <form method="dialog" id="cform">
+    <h2 id="c-head">새 글 쓰기</h2>
+    <label for="c-col">칸</label>
+    <select id="c-col"></select>
+    <label for="c-title">제목</label>
+    <input id="c-title" maxlength="100" placeholder="제목 (선택)">
+    <label for="c-body">내용</label>
+    <textarea id="c-body" maxlength="3000" required placeholder="질문, 작품 링크, 나누고 싶은 정보를 적어 주세요."></textarea>
+    <div class="hint">링크(https://…)는 자동으로 연결돼요. 사진은 구글 드라이브 등에 올린 뒤 링크로 붙여 주세요.</div>
+    <div class="row">
+      <button type="button" class="btn btn-ghost" id="c-cancel">취소</button>
+      <button type="submit" class="btn btn-primary" id="c-ok">게시</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="compose" id="tdlg">
+  <form method="dialog" id="tform">
+    <h2>강사 로그인</h2>
+    <p class="muted" style="margin:0;font-size:15px">데모 모드에서는 <code>firebase-config.js</code>의 강사 코드로 들어가요.</p>
+    <label for="t-code">강사 코드</label>
+    <input id="t-code" type="password" autocomplete="off">
+    <div class="gate-err" id="t-err"></div>
+    <div class="row"><button type="button" class="btn btn-ghost" data-close>취소</button><button class="btn btn-primary">로그인</button></div>
+  </form>
+</dialog>
+
+<div class="slide" id="slide">
+  <div id="slide-card"></div>
+  <div class="bar"><button class="pill" id="s-prev">← 이전</button><span id="s-pos"></span><button class="pill" id="s-next">다음 →</button><button class="pill" id="s-close">닫기 (Esc)</button></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="data/site-data.js"></script>
+<script src="data/classes.js"></script>
+<script src="data/firebase-config.js"></script>
+<script src="assets/common.js"></script>
+<script src="assets/board-store.js"></script>
+<script src="assets/board.js"></script>
+</body>
+</html>
