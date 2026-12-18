@@ -12,10 +12,10 @@
 </head>
 <body data-page="admin" class="admin">
 
-<header class="ad-top">
+<header class="mg-top">
   <a class="logo" href="index.html"><span class="logo-mark">배</span><span id="site-name">배움터</span></a>
-  <span class="ad-badge">관리자</span>
-  <span class="ad-mode" id="mode"></span>
+  <span class="mg-badge">관리자</span>
+  <span class="mg-mode" id="mode"></span>
   <span class="sp"></span>
   <span class="muted" id="who" style="font-size:14px"></span>
   <button class="btn btn-ghost btn-sm" id="logout" hidden>로그아웃</button>
@@ -37,24 +37,24 @@
 </main>
 
 <!-- 관리 화면 -->
-<div class="ad" id="main" hidden>
-  <aside class="ad-list">
+<div class="mg" id="main" hidden>
+  <aside class="mg-list">
     <button class="btn btn-primary" id="new-btn" style="width:100%;justify-content:center">＋ 새 강의실</button>
-    <div class="ad-list-h"><h3>내 강의실 <span id="db-count"></span></h3><button class="mini" id="reload-list" title="목록 새로 불러오기">↻</button></div>
-    <input class="ad-filter" id="list-q" type="search" placeholder="제목·입장코드 찾기" aria-label="강의실 찾기">
+    <div class="mg-list-h"><h3>내 강의실 <span id="db-count"></span></h3><button class="mini" id="reload-list" title="목록 새로 불러오기">↻</button></div>
+    <input class="mg-filter" id="list-q" type="search" placeholder="제목·입장코드 찾기" aria-label="강의실 찾기">
     <div id="db-list"></div>
     <h3 id="file-h">파일로 만든 강의실</h3>
     <div id="file-list"></div>
   </aside>
 
-  <section class="ad-edit" id="editor">
-    <div class="ad-empty" id="empty">
+  <section class="mg-edit" id="editor">
+    <div class="mg-empty" id="empty">
       <h2>강의실을 고르거나 새로 만들어 주세요</h2>
       <p class="muted">강의실마다 입장코드, 교안(회차·차시), 소통 보드를 따로 관리할 수 있어요.</p>
     </div>
 
     <div id="ed" hidden>
-      <div class="ad-ed-head">
+      <div class="mg-ed-head">
         <div>
           <small class="muted" id="ed-code"></small>
           <h2 id="ed-title"></h2>
@@ -62,15 +62,15 @@
         <span class="sp"></span>
         <a class="btn btn-ghost btn-sm" id="open-class" target="_blank" rel="noopener">강의실 보기 ↗</a>
       </div>
-      <div class="seg ad-tabs" id="ed-tabs">
+      <div class="seg mg-tabs" id="ed-tabs">
         <button data-tab="info" class="on">기본 정보</button>
         <button data-tab="lessons">교안</button>
         <button data-tab="board">소통 보드</button>
       </div>
 
       <!-- 기본 정보 -->
-      <form class="ad-pane card" id="tab-info" autocomplete="off">
-        <div class="ad-grid">
+      <form class="mg-pane card" id="tab-info" autocomplete="off">
+        <div class="mg-grid">
           <label>입장코드 <small>영문·숫자·- 4~20자</small>
             <div class="row"><input id="f-code" required maxlength="20" pattern="[A-Za-z0-9\-]{4,20}" style="text-transform:uppercase;letter-spacing:.08em;font-weight:700">
             <button type="button" class="btn btn-ghost btn-sm" id="code-change" hidden>코드 바꾸기</button></div>
@@ -82,12 +82,12 @@
           <label class="full">부제 <input id="f-sub" maxlength="80" placeholder="예: OO 평생학습관 · 2027 봄 기수"></label>
           <label class="full">만족도 조사 링크 <input id="f-survey" type="url" maxlength="300" placeholder="https://forms.gle/… (없으면 비워 두세요)"></label>
         </div>
-        <div class="ad-link" id="link-box">
+        <div class="mg-link" id="link-box">
           <div><b>수강생 입장 링크</b><code id="link"></code></div>
           <button type="button" class="btn btn-ghost btn-sm" id="copy-link">복사</button>
           <button type="button" class="btn btn-ghost btn-sm" id="qr-btn">QR 크게</button>
         </div>
-        <div class="ad-actions">
+        <div class="mg-actions">
           <button class="btn btn-primary" type="submit">저장</button>
           <button type="button" class="btn btn-ghost" id="dup-btn">새 기수로 복제</button>
           <span class="sp"></span>
@@ -96,35 +96,35 @@
       </form>
 
       <!-- 교안 -->
-      <div class="ad-pane" id="tab-lessons" hidden>
-        <div class="ad-lessons">
-          <div class="ad-outline card">
+      <div class="mg-pane" id="tab-lessons" hidden>
+        <div class="mg-lessons">
+          <div class="mg-outline card">
             <div id="outline"></div>
             <button class="btn btn-ghost btn-sm" id="add-day" style="width:100%;justify-content:center;margin-top:10px">＋ 회차 추가</button>
           </div>
-          <div class="ad-writer card" id="writer">
-            <div class="ad-empty" id="w-empty"><p class="muted">왼쪽에서 차시를 고르거나 추가해 주세요.</p></div>
+          <div class="mg-writer card" id="writer">
+            <div class="mg-empty" id="w-empty"><p class="muted">왼쪽에서 차시를 고르거나 추가해 주세요.</p></div>
             <div id="w" hidden>
               <!-- 보기 모드 -->
               <div id="view-mode">
-                <div class="ad-w-head">
-                  <h3 class="ad-s-name" id="s-name"></h3>
+                <div class="mg-w-head">
+                  <h3 class="mg-s-name" id="s-name"></h3>
                   <button class="btn btn-ghost btn-sm wide-btn" type="button">⤢ 넓게</button>
                   <button class="btn btn-primary btn-sm" id="edit-btn">✏️ 편집</button>
                 </div>
-                <div class="ad-view"><article class="doc" id="view"></article></div>
+                <div class="mg-view"><article class="doc" id="view"></article></div>
               </div>
 
               <!-- 편집 모드 -->
               <div id="edit-mode" hidden>
-                <div class="ad-w-head">
+                <div class="mg-w-head">
                   <input id="s-title" maxlength="80" aria-label="차시 제목" placeholder="차시 제목 (예: 3차시 · 표 만들기)">
-                  <span class="ad-save" id="save-st">저장됨</span>
+                  <span class="mg-save" id="save-st">저장됨</span>
                   <button class="btn btn-ghost btn-sm wide-btn" type="button">⤢ 넓게</button>
                   <button class="btn btn-ghost btn-sm" id="cancel-btn">취소</button>
                   <button class="btn btn-primary btn-sm" id="save-btn">💾 저장</button>
                 </div>
-                <div class="ad-tools" id="tools">
+                <div class="mg-tools" id="tools">
                   <button data-ins="h2" title="목차에 나오는 큰 제목">큰 제목</button>
                   <button data-ins="step" title="STEP 제목 (워크시트 진도에 잡혀요)">STEP</button>
                   <button data-ins="bold" title="굵게"><b>가</b></button>
@@ -140,10 +140,10 @@
                   <button data-ins="mdfile" title=".md 파일 불러오기">파일 불러오기</button>
                   <button data-ins="preview" id="pv-btn" class="on">미리보기</button>
                 </div>
-                <div class="ad-help" id="md-help" hidden></div>
-                <div class="ad-split" id="split">
+                <div class="mg-help" id="md-help" hidden></div>
+                <div class="mg-split" id="split">
                   <textarea id="md" spellcheck="false" placeholder="여기에 마크다운으로 교안을 써요. 오른쪽에 바로 미리보기가 보여요."></textarea>
-                  <div class="ad-preview"><article class="doc" id="pv"></article></div>
+                  <div class="mg-preview"><article class="doc" id="pv"></article></div>
                 </div>
                 <div class="muted" style="font-size:13px;margin-top:8px"><b>Ctrl+S</b> 저장 · 캡처 이미지는 <b>Ctrl+V</b>로 붙여 넣기 · <b>.md</b> 파일은 끌어다 놓기</div>
               </div>
@@ -153,10 +153,10 @@
       </div>
 
       <!-- 소통 보드 -->
-      <form class="ad-pane card" id="tab-board" hidden>
+      <form class="mg-pane card" id="tab-board" hidden>
         <label class="switch" style="margin-bottom:14px"><input type="checkbox" id="b-on"><i></i><span>이 강의실에서 소통 보드 쓰기</span></label>
         <div id="b-fields">
-          <div class="ad-grid">
+          <div class="mg-grid">
             <label class="full">보드 이름 <input id="b-title" maxlength="60"></label>
             <label>배경색 <div class="row"><input id="b-color" type="color"><div class="swatches" id="swatches"></div></div></label>
             <label>보드 주소 이름 <small>바꾸면 빈 보드가 새로 생겨요</small><input id="b-id" maxlength="40" pattern="[a-z0-9\-]{3,40}"></label>
@@ -165,7 +165,7 @@
           <div id="cols"></div>
           <button type="button" class="btn btn-ghost btn-sm" id="add-col">＋ 칸 추가</button>
         </div>
-        <div class="ad-actions">
+        <div class="mg-actions">
           <button class="btn btn-primary" type="submit">저장</button>
           <a class="btn btn-ghost" id="open-board" target="_blank" rel="noopener">보드 열기 ↗</a>
         </div>

@@ -52,7 +52,7 @@
   window.classStore({ anonymous: false }).then(function (store) {
     ST = store;
     var demo = ST.mode === "demo";
-    $("mode").className = "ad-mode" + (demo ? " demo" : "");
+    $("mode").className = "mg-mode" + (demo ? " demo" : "");
     $("mode").innerHTML = "<i></i>" + (demo ? "데모 모드 (이 브라우저에만 저장)" : "Firebase 연결됨");
     $("login-desc").innerHTML = demo
       ? "아직 Firebase가 연결되지 않아 <b>데모 모드</b>예요. 저장한 내용은 이 브라우저에서만 보여요.<br>강사 코드는 <code>data/firebase-config.js</code>의 <code>DEMO_TEACHER_CODE</code>예요."
@@ -113,18 +113,18 @@
     var q = ($("list-q").value || "").trim().toLowerCase();
     var shown = listCache.filter(function (c) { return !q || ((c.title || "") + " " + c.code).toLowerCase().indexOf(q) > -1; });
     $("db-count").textContent = listCache.length ? listCache.length + "개" : "";
-    $("db-list").innerHTML = (listErr ? '<div class="ad-err">' + esc(listErr) + '<br><button class="btn btn-ghost btn-sm" data-reload>다시 불러오기</button></div>' : "") +
+    $("db-list").innerHTML = (listErr ? '<div class="mg-err">' + esc(listErr) + '<br><button class="btn btn-ghost btn-sm" data-reload>다시 불러오기</button></div>' : "") +
       (shown.map(function (c) {
-        return '<div class="ad-item' + (c.code === sel ? " on" : "") + '">' +
-          '<button class="ad-item-main" data-open="' + esc(c.code) + '" title="열어서 수정"><b>' + esc(c.title || "(제목 없음)") + "</b>" +
+        return '<div class="mg-item' + (c.code === sel ? " on" : "") + '">' +
+          '<button class="mg-item-main" data-open="' + esc(c.code) + '" title="열어서 수정"><b>' + esc(c.title || "(제목 없음)") + "</b>" +
           '<small><span class="code">' + esc(c.code) + "</span>" + (c.open === false ? '<span class="off">입장 닫힘</span>' : '<span class="on-t">입장 가능</span>') + "</small></button>" +
-          '<div class="ad-item-act"><button class="mini" data-open="' + esc(c.code) + '">✏️ 수정</button><button class="mini del" data-del="' + esc(c.code) + '">🗑 삭제</button></div></div>';
+          '<div class="mg-item-act"><button class="mini" data-open="' + esc(c.code) + '">✏️ 수정</button><button class="mini del" data-del="' + esc(c.code) + '">🗑 삭제</button></div></div>';
       }).join("") || (listErr ? "" : '<p class="muted" style="font-size:14px;margin:4px">' + (q ? "찾는 강의실이 없어요." : "아직 없어요. ＋ 새 강의실을 눌러 만들어 보세요.") + "</p>"));
     var files = window.CLASSES || [];
     $("file-h").hidden = !files.length;
     $("file-list").innerHTML = files.map(function (c) {
       var done = listCache.some(function (x) { return x.code === up(c.code); });
-      return '<div class="ad-file"><b>' + esc(c.title) + "</b><small>" + esc(c.code) + " · data/classes.js</small>" +
+      return '<div class="mg-file"><b>' + esc(c.title) + "</b><small>" + esc(c.code) + " · data/classes.js</small>" +
         (done ? '<span class="muted" style="font-size:13px">가져와서 편집 중</span>' : '<button class="btn btn-ghost btn-sm" data-import="' + esc(c.code) + '">가져와서 편집</button>') + "</div>";
     }).join("");
   }
@@ -300,11 +300,11 @@
 
   /* 넓게 쓰기: 왼쪽 목록과 회차 목록을 접어 편집 칸을 넓혀요 */
   function setWide(on) {
-    document.body.classList.toggle("ad-wide", on);
+    document.body.classList.toggle("mg-wide", on);
     document.querySelectorAll(".wide-btn").forEach(function (b) { b.textContent = on ? "⤡ 목록 보기" : "⤢ 넓게"; });
     try { localStorage.setItem("ad:wide", on ? "1" : ""); } catch (e) {}
   }
-  document.addEventListener("click", function (e) { if (e.target.closest(".wide-btn")) setWide(!document.body.classList.contains("ad-wide")); });
+  document.addEventListener("click", function (e) { if (e.target.closest(".wide-btn")) setWide(!document.body.classList.contains("mg-wide")); });
   try { if (localStorage.getItem("ad:wide")) setWide(true); } catch (e) {}
 
   /* ---------- 교안: 회차·차시 목록 ---------- */
@@ -382,7 +382,7 @@
 
   /* ---------- 교안: 보기 · 편집 · 저장 ---------- */
   var dirty = false, editing = false, pvT = null;
-  function setSt(t, cls) { $("save-st").textContent = t; $("save-st").className = "ad-save" + (cls ? " " + cls : ""); }
+  function setSt(t, cls) { $("save-st").textContent = t; $("save-st").className = "mg-save" + (cls ? " " + cls : ""); }
   function hasBody(md) { return String(md || "").replace(/^#\s.*$/m, "").trim().length > 0; }
   function selectSession(sid) {
     curSid = sid;
@@ -396,7 +396,7 @@
     var f = findS(curSid), md = mds[curSid] || "";
     $("s-name").textContent = f ? f.s.title : "";
     if (hasBody(md)) Lesson.render($("view"), md, { image: image, steps: false, toast: toast });
-    else $("view").innerHTML = '<div class="ad-empty"><h2 style="font-size:20px">아직 내용이 없어요</h2><p class="muted">위의 <b>✏️ 편집</b>을 눌러 마크다운으로 교안을 써 주세요.</p></div>';
+    else $("view").innerHTML = '<div class="mg-empty"><h2 style="font-size:20px">아직 내용이 없어요</h2><p class="muted">위의 <b>✏️ 편집</b>을 눌러 마크다운으로 교안을 써 주세요.</p></div>';
   }
   function startEdit() {
     if (!curSid) return;
