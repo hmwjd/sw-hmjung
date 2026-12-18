@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>교안 자료실 · 배움터</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="materials">
+<header id="site-header"></header>
+
+<main class="wrap">
+  <div class="page-head">
+    <div class="eyebrow">Materials</div>
+    <h1>교안 자료실</h1>
+    <p>수업 시간에 함께 보고, 수업이 끝난 뒤에도 다시 볼 수 있어요.</p>
+  </div>
+  <div class="toolbar">
+    <div class="chips" id="filters"></div>
+    <div style="display:flex;gap:8px;flex:1;justify-content:flex-end;flex-wrap:wrap">
+      <input class="search" id="q" type="search" placeholder="교안 제목 검색">
+      <button class="btn btn-ghost" id="share-btn" title="수강생이 휴대폰으로 이 페이지에 바로 들어올 수 있게 QR을 크게 띄웁니다">📱 수강생과 공유</button>
+    </div>
+  </div>
+  <div id="list"></div>
+</main>
+
+<dialog id="viewer-dlg">
+  <div class="dlg-head"><strong id="viewer-title"></strong>
+    <div style="display:flex;gap:6px;align-items:center">
+      <a class="btn btn-ghost btn-sm" id="viewer-full" target="_blank" rel="noopener">새 창에서 크게</a>
+      <a class="btn btn-ghost btn-sm" id="viewer-dl" download>다운로드</a>
+      <button class="close-x" data-close aria-label="닫기">×</button>
+    </div>
+  </div>
+  <div class="dlg-body"><iframe class="viewer" id="viewer-frame" title="교안 보기"></iframe></div>
+</dialog>
+
+<dialog id="share-dlg" style="max-width:560px">
+  <div class="dlg-head"><strong>휴대폰 카메라로 찍어서 들어오세요</strong><button class="close-x" data-close aria-label="닫기">×</button></div>
+  <div class="share-body">
+    <div class="qr" id="qr"></div>
+    <div class="share-url" id="share-url"></div>
+    <p class="muted" id="share-course" style="margin:14px 0 0"></p>
+  </div>
+</dialog>
+
+<footer id="site-footer"></footer>
+
+<script src="data/site-data.js"></script>
+<script src="assets/common.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>
+(function () {
+  var S = window.SITE;
+  var params = new URLSearchParams(location.search);
+  var cur = params.get("course") || "all";
+  var q = "";
+  var labels = { pdf: "PDF", ppt: "PPT", hwp: "HWP", doc: "DOC", link: "링크", video: "영상" };
+
+  var filters = document.getElementById("filters"), list = document.getElementById("list");
+
+  function render() {
+    var courses = (S.courses || []).filter(function (c) { return (S.materials || []).some(function (m) { return m.course === c.id; }); });
+    filters.innerHTML = '<button class="chip' + (cur === "all" ? " on" : "") + '" data-c="all">전체</button>' +
+      courses.map(function (c) { return '<button class="chip' + (cur === c.id ? " on" : "") + '" data-c="' + esc(c.id) + '">' + esc(c.title) + "</button>"; }).join("");
+
+    var items = (S.materials || []).filter(function (m) {
+      return (cur === "all" || m.course === cur) && (!q || m.title.toLowerCase().indexOf(q) > -1);
+    });
+    var groups = {};
+    items.forEach(function (m) { (groups[m.course] = groups[m.course] || []).push(m); });
+
+    var html = Object.keys(groups).map(function (cid) {
+      var c = courseById(cid) || { title: cid, status: "" };
+      var arr = groups[cid].slice().sort(function (a, b) { return (b.week || 0) - (a.week || 0) || String(b.date).localeCompare(a.date); });
+      return '<section class="mat-group"><h2>' + esc(c.title) + (c.status ? ' <span class="badge ' + esc(c.status) + '">' + esc(c.status) + "</span>" : "") + '</h2><ul class="mat-list">' +
+        arr.map(function (m) {
+          var i = S.materials.indexOf(m), t = m.type || "link";
+          var btns = t === "pdf"
+            ? '<button class="btn btn-primary btn-sm" data-view="' + i + '">보기</button><a class="btn btn-ghost btn-sm" href="' + esc(m.url) + '" download>받기</a>'
+            : (t === "link" || t === "video")
+              ? '<a class="btn btn-primary btn-sm" href="' + esc(m.url) + '" target="_blank" rel="noopener">열기 ↗</a>'
+              : '<a class="btn btn-primary btn-sm" href="' + esc(m.url) + '" download>받기</a>';
+          return '<li><div class="ftype ' + esc(t) + '">' + (labels[t] || "파일") + '</div><div class="mat-info"><strong>' + esc(m.title) + "</strong><small>" +
+            (m.week ? m.week + "주차 · " : "") + esc(m.date || "") + '</small></div><div class="mat-btns">' + btns + "</div></li>";
+        }).join("") + "</ul></section>";
+    }).join("");
+    list.innerHTML = html || '<div class="empty">찾는 교안이 없습니다.</div>';
+
+    var url = new URL(location.href);
+    if (cur === "all") url.searchParams.delete("course"); else url.searchParams.set("course", cur);
+    try { history.replaceState(null, "", url); } catch (e) {}
+  }
+
+  filters.addEventListener("click", function (e) { var c = e.target.getAttribute("data-c"); if (c) { cur = c; render(); } });
+  document.getElementById("q").addEventListener("input", function (e) { q = e.target.value.trim().toLowerCase(); render(); });
+
+  // PDF 보기
+  var vd = document.getElementById("viewer-dlg");
+  list.addEventListener("click", function (e) {
+    var i = e.target.getAttribute("data-view");
+    if (i == null) return;
+    var m = S.materials[+i];
+    document.getElementById("viewer-title").textContent = m.title;
+    document.getElementById("viewer-frame").src = m.url;
+    document.getElementById("viewer-full").href = m.url;
+    document.getElementById("viewer-dl").href = m.url;
+    vd.showModal();
+  });
+  vd.addEventListener("close", function () { document.getElementById("viewer-frame").src = "about:blank"; });
+
+  // 수강생과 공유 (QR)
+  var sd = document.getElementById("share-dlg");
+  document.getElementById("share-btn").addEventListener("click", function () {
+    var link = location.href;
+    document.getElementById("share-url").textContent = link.replace(/^https?:\/\//, "");
+    var c = courseById(cur);
+    document.getElementById("share-course").textContent = c ? "‘" + c.title + "’ 교안 목록으로 바로 연결됩니다." : "전체 교안 목록으로 연결됩니다.";
+    var box = document.getElementById("qr");
+    if (window.qrcode) {
+      var qr = qrcode(0, "M"); qr.addData(link); qr.make();
+      box.innerHTML = qr.createSvgTag({ cellSize: 6, margin: 0, scalable: true });
+      box.style.display = "";
+    } else box.style.display = "none";
+    sd.showModal();
+  });
+
+  document.querySelectorAll("[data-close]").forEach(function (b) { b.addEventListener("click", function () { b.closest("dialog").close(); }); });
+  document.querySelectorAll("dialog").forEach(function (d) { d.addEventListener("click", function (e) { if (e.target === d) d.close(); }); });
+
+  render();
+})();
+</script>
+</body>
+</html>

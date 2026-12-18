@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>타자 연습 · 배움터</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="typing">
+<header id="site-header"></header>
+
+<main class="wrap">
+  <div class="page-head">
+    <div class="eyebrow">Typing</div>
+    <h1>타자 연습</h1>
+    <p>자리 연습으로 손가락 위치를 익히고, 낱말과 문장으로 속도를 올려 보세요.</p>
+  </div>
+
+  <div class="mobile-note">자리 연습은 PC 키보드에서 하는 것이 좋아요. 낱말·문장 연습은 휴대폰에서도 할 수 있어요.</div>
+
+  <div class="ty-top">
+    <div class="seg" id="mode-seg">
+      <button data-mode="keys" class="on">자리 연습</button>
+      <button data-mode="words">낱말 연습</button>
+      <button data-mode="sentences">문장 연습</button>
+    </div>
+    <div class="seg" id="lang-seg">
+      <button data-lang="ko" class="on">한글</button>
+      <button data-lang="en">English</button>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><small>현재 타수</small><b id="s-speed">0<em>타/분</em></b></div>
+    <div class="stat"><small>정확도</small><b id="s-acc">-<em>%</em></b></div>
+    <div class="stat"><small>진행</small><b id="s-prog">0<em>/ 0</em></b></div>
+    <div class="stat"><small>경과 시간</small><b id="s-time">0:00</b></div>
+  </div>
+
+  <section class="stage" id="stage"></section>
+  <div class="kb" id="kb"></div>
+  <div class="kb-note" id="kb-note"></div>
+  <div class="best-strip" id="best"></div>
+</main>
+
+<dialog id="result-dlg" style="max-width:560px">
+  <div class="card result" style="border:0;box-shadow:none;padding:32px">
+    <h2>🎉 연습 완료!</h2>
+    <div class="result-nums">
+      <div><small>평균 타수</small><b id="r-speed">0</b></div>
+      <div><small>정확도</small><b id="r-acc">0%</b></div>
+      <div><small>걸린 시간</small><b id="r-time">0:00</b></div>
+    </div>
+    <div class="best" id="r-best"></div>
+    <div class="btns">
+      <button class="btn btn-primary" id="r-again">한 번 더</button>
+      <button class="btn btn-ghost" id="r-close">닫기</button>
+    </div>
+  </div>
+</dialog>
+
+<footer id="site-footer"></footer>
+
+<script src="data/site-data.js"></script>
+<script src="assets/common.js"></script>
+<script src="assets/typing-data.js"></script>
+<script src="assets/typing.js"></script>
+</body>
+</html>
