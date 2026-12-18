@@ -40,7 +40,10 @@
 <div class="mg" id="main" hidden>
   <aside class="mg-list">
     <button class="btn btn-primary" id="new-btn" style="width:100%;justify-content:center">＋ 새 강의실</button>
-    <button class="btn btn-ghost" id="site-btn" style="width:100%;justify-content:center;margin-top:8px">⚙️ 사이트 정보</button>
+    <div class="mg-side-btns">
+      <button class="btn btn-ghost" id="site-btn">⚙️ 사이트 정보</button>
+      <button class="btn btn-ghost" id="notice-btn">📢 공지사항</button>
+    </div>
     <div class="mg-list-h"><h3>내 강의실 <span id="db-count"></span></h3><button class="mini" id="reload-list" title="목록 새로 불러오기">↻</button></div>
     <input class="mg-filter" id="list-q" type="search" placeholder="제목·입장코드 찾기" aria-label="강의실 찾기">
     <div id="db-list"></div>
@@ -100,6 +103,31 @@
         <span class="mg-save" id="ss-st"></span>
       </div>
     </form>
+
+    <!-- 공지사항 -->
+    <section class="mg-pane" id="notice-pane" hidden>
+      <div class="mg-ed-head">
+        <div><small class="muted">홈 화면 · 공지사항 페이지</small><h2>📢 공지사항</h2></div>
+        <span class="sp"></span>
+        <a class="btn btn-ghost btn-sm" href="notices.html" target="_blank" rel="noopener">공지 페이지 보기 ↗</a>
+        <button class="btn btn-primary btn-sm" id="nt-new">＋ 새 공지</button>
+      </div>
+      <div class="mg-err" id="nt-import" hidden style="background:var(--accent-soft);color:#6b5530"></div>
+      <form class="card mg-nt-form" id="nt-form" hidden autocomplete="off">
+        <h3 id="nt-form-h" style="font-size:17px;margin:0 0 12px">새 공지</h3>
+        <div class="mg-grid">
+          <label>날짜<input id="nt-date" type="date" required></label>
+          <label>고정<span class="switch"><input type="checkbox" id="nt-pin"><i></i><span>맨 위에 고정</span></span></label>
+          <label class="full">제목<input id="nt-title" maxlength="80" required placeholder="예: 1월 수강생 모집"></label>
+          <label class="full">내용 <small>홈 화면에는 첫 줄만 보여요 · 링크(https://…)는 자동 연결</small><textarea id="nt-body" rows="5" maxlength="2000"></textarea></label>
+        </div>
+        <div class="mg-actions">
+          <button class="btn btn-primary" type="submit" id="nt-save">저장</button>
+          <button class="btn btn-ghost" type="button" id="nt-cancel">취소</button>
+        </div>
+      </form>
+      <div id="nt-list" class="mg-nt-list"></div>
+    </section>
 
     <div id="ed" hidden>
       <div class="mg-ed-head">
@@ -255,6 +283,7 @@
 <script src="assets/vendor/qrcode.js"></script>
 <script src="assets/class-store.js"></script>
 <script src="assets/lesson.js"></script>
+<script src="assets/notices.js"></script>
 <script src="assets/admin.js"></script>
 </body>
 </html>

@@ -34,7 +34,7 @@
 
   <section class="section grid" style="grid-template-columns:1.4fr 1fr;gap:24px" id="bottom">
     <div>
-      <div class="section-head"><h2>공지사항</h2></div>
+      <div class="section-head"><h2>공지사항</h2><a href="notices.html">전체 보기 →</a></div>
       <div class="card" style="padding:8px 20px"><ul class="notice-list" id="notices"></ul></div>
     </div>
     <div>
@@ -51,6 +51,7 @@
 <script src="assets/fb.js"></script>
 <script src="assets/site-settings.js"></script>
 <script src="assets/common.js"></script>
+<script src="assets/notices.js"></script>
 <script>
 (function () {
   function render() {
@@ -79,9 +80,7 @@
   }).join("") || '<p class="muted">현재 열린 강의가 없습니다.</p>';
 
   // 공지
-  document.getElementById("notices").innerHTML = (S.notices || []).slice(0, 5).map(function (n) {
-    return "<li><time>" + esc(n.date) + "</time><div><strong>" + esc(n.title) + "</strong><span>" + esc(n.body || "") + "</span></div></li>";
-  }).join("");
+  // 공지사항은 아래 drawNotices 에서 그려요
 
   // 강사
   document.getElementById("teacher").innerHTML = (T.photo ? '<div class="avatar photo"><img src="' + esc(T.photo) + '" alt="' + esc(T.name || "강사") + ' 사진"></div><div>' : '<div class="avatar">' + esc((T.name || "?").charAt(0)) + "</div><div>") +
@@ -93,6 +92,17 @@
   }
   render();
   document.addEventListener("site:update", render);
+
+  function drawNotices(list) {
+    var el = document.getElementById("notices");
+    if (!list) { el.innerHTML = '<li><span class="muted">불러오는 중…</span></li>'; return; }
+    el.innerHTML = list.slice(0, 5).map(function (n) {
+      return "<li><time>" + esc(n.date || "") + "</time><div><strong>" + (n.pinned ? '<span class="badge 모집중" style="margin-right:6px">고정</span>' : "") +
+        '<a href="notices.html#n-' + esc(n.id || "") + '" style="color:inherit">' + esc(n.title) + "</a></strong><span>" + esc(String(n.body || "").split("\n")[0]) + "</span></div></li>";
+    }).join("") || '<li><span class="muted">아직 공지사항이 없어요.</span></li>';
+  }
+  drawNotices(noticeStore.cached());
+  noticeStore.list().then(drawNotices, function (e) { console.warn(e); });
 })();
 </script>
 </body>

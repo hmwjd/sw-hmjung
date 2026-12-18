@@ -41,7 +41,7 @@ body.mg-wide .mg-lessons{grid-template-columns:minmax(0,1fr)!important}
 .mg-empty{padding:60px 20px;text-align:center}
 .mg-ed-head{display:flex;align-items:flex-end;gap:12px;margin-bottom:16px}
 .mg-ed-head h2{font-size:26px;margin:2px 0 0}
-.mg-ed-head small{font-family:var(--mono);letter-spacing:.06em}
+#ed-code{font-family:var(--mono);letter-spacing:.06em}
 .mg-tabs{margin-bottom:16px}
 .mg-pane label{display:block;font-weight:700;font-size:14px}
 .mg-pane label small{font-weight:500;color:var(--ink-3);margin-left:4px}
@@ -65,6 +65,21 @@ body.mg-wide .mg-lessons{grid-template-columns:minmax(0,1fr)!important}
 .mg-up-pv.photo img{object-fit:cover}
 .mg-up-pv.has{border-style:solid}
 @container ed (max-width:700px){.mg-uploads{grid-template-columns:1fr}}
+.mg-side-btns{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.mg-side-btns .btn{justify-content:center;padding:10px 8px;font-size:14px}
+.mg-side-btns .btn.on{background:#fff;border-color:var(--primary-2);color:var(--primary)}
+.mg-nt-form{margin-bottom:16px}
+.mg-nt-list{display:grid;gap:8px}
+.mg-nt{display:flex;gap:14px;align-items:flex-start;background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.mg-nt.pin{border-color:#f1dcb4;background:#fffaf0}
+.mg-nt time{flex:none;width:92px;color:var(--ink-3);font-size:14px;font-variant-numeric:tabular-nums;padding-top:2px}
+.mg-nt div{flex:1;min-width:0}
+.mg-nt b{display:block;font-size:16px}
+.mg-nt p{margin:4px 0 0;color:var(--ink-2);font-size:14px;white-space:pre-wrap;word-break:break-word;max-height:4.8em;overflow:hidden}
+.mg-nt .acts{display:flex;gap:4px;flex:none}
+.mg-nt .acts .mini{border:1px solid var(--line);background:#fff;font-size:12.5px;padding:5px 9px}
+.mg-nt .acts .mini.del{color:var(--bad)}
+@container ed (max-width:640px){.mg-nt{flex-wrap:wrap}.mg-nt time{width:auto}.mg-nt .acts{width:100%}}
 #site-btn.on{background:#fff;border-color:var(--primary-2);color:var(--primary)}
 .row{display:flex;gap:8px;align-items:center}
 .row input{flex:1}

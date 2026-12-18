@@ -203,7 +203,7 @@
     return Promise.all([ST.get(code), ST.sessions(code)]).then(function (r) {
       if (!r[0]) { toast("강의실을 찾지 못했어요"); return; }
       M = r[0]; mds = r[1]; curSid = null; imgCache = {};
-      $("site-pane").hidden = true; $("site-btn").classList.remove("on");
+      showPane(null);
       M.days = M.days || [];
       renderList(M.code);
       $("empty").hidden = true; $("ed").hidden = false;
@@ -688,7 +688,7 @@
   $("site-btn").addEventListener("click", function () {
     flushSave();
     M = null; curSid = null; editing = false;
-    $("ed").hidden = true; $("empty").hidden = true; $("site-pane").hidden = false; $("site-btn").classList.add("on");
+    showPane("site");
     renderList();
     fillSite(window.siteSettings.current());
     $("ss-st").textContent = "불러오는 중…";
@@ -712,5 +712,83 @@
       $("ss-st").textContent = "저장 실패";
       fail(/permission/i.test(String(err && (err.code || err.message))) ? new Error("저장할 권한이 없어요. Firebase 규칙을 새로 게시했는지 확인해 주세요.") : err);
     });
+  });
+
+  /* 오른쪽 화면 바꾸기: 강의실 편집 / 사이트 정보 / 공지사항 */
+  function showPane(name) {
+    $("site-pane").hidden = name !== "site"; $("notice-pane").hidden = name !== "notice";
+    $("site-btn").classList.toggle("on", name === "site"); $("notice-btn").classList.toggle("on", name === "notice");
+    if (name) { $("ed").hidden = true; $("empty").hidden = true; }
+  }
+
+  /* ---------- 공지사항 ---------- */
+  var notices = [], ntEdit = null;
+  function today() { var d = new Date(); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+  function loadNotices() {
+    $("nt-list").innerHTML = '<p class="muted">불러오는 중…</p>';
+    return noticeStore.list({ anonymous: false }).then(function (list) {
+      notices = list; drawNotices();
+      var samples = (window.SITE || {}).notices || [];
+      var show = !!window.FIREBASE_CONFIG && !list.length && samples.length;
+      $("nt-import").hidden = !show;
+      if (show) $("nt-import").innerHTML = "아직 Firebase에 저장된 공지가 없어요. <code>site-data.js</code>에 있던 예시 공지 " + samples.length + '개를 가져올까요? <button class="btn btn-ghost btn-sm" id="nt-import-btn">가져오기</button>';
+    }, function (e) {
+      console.error(e);
+      $("nt-list").innerHTML = '<div class="mg-err">공지사항을 불러오지 못했어요. Firebase 규칙을 새로 게시했는지 확인해 주세요.</div>';
+    });
+  }
+  function drawNotices() {
+    $("nt-list").innerHTML = notices.map(function (n) {
+      return '<div class="mg-nt' + (n.pinned ? " pin" : "") + '"><time>' + esc(n.date || "") + "</time><div><b>" +
+        (n.pinned ? '<span class="badge 모집중" style="margin-right:6px">고정</span>' : "") + esc(n.title) + "</b><p>" + esc(n.body || "") + "</p></div>" +
+        '<div class="acts"><button class="mini" data-nedit="' + esc(n.id) + '">✏️ 수정</button><button class="mini del" data-ndel="' + esc(n.id) + '">🗑 삭제</button></div></div>';
+    }).join("") || '<p class="muted">아직 공지가 없어요. ＋ 새 공지를 눌러 써 보세요.</p>';
+  }
+  function openForm(n) {
+    ntEdit = n || null;
+    $("nt-form-h").textContent = n ? "공지 수정" : "새 공지";
+    $("nt-date").value = n ? n.date || today() : today();
+    $("nt-pin").checked = !!(n && n.pinned);
+    $("nt-title").value = n ? n.title || "" : "";
+    $("nt-body").value = n ? n.body || "" : "";
+    $("nt-form").hidden = false;
+    $("nt-title").focus();
+  }
+  $("notice-btn").addEventListener("click", function () {
+    flushSave();
+    M = null; curSid = null; editing = false;
+    showPane("notice"); renderList();
+    $("nt-form").hidden = true;
+    loadNotices();
+  });
+  $("nt-new").addEventListener("click", function () { openForm(null); });
+  $("nt-cancel").addEventListener("click", function () { $("nt-form").hidden = true; });
+  $("nt-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var title = $("nt-title").value.trim(); if (!title) return;
+    var n = { date: $("nt-date").value || today(), title: title, body: $("nt-body").value.trim(), pinned: $("nt-pin").checked };
+    if (ntEdit) { n.id = ntEdit.id; n.createdAt = ntEdit.createdAt; }
+    $("nt-save").disabled = true;
+    noticeStore.save(n).then(function () {
+      $("nt-form").hidden = true; toast(ntEdit ? "공지를 고쳤어요" : "공지를 올렸어요"); return loadNotices();
+    }, function (err) {
+      fail(/permission/i.test(String(err && (err.code || err.message))) ? new Error("저장할 권한이 없어요. Firebase 규칙을 새로 게시했는지 확인해 주세요.") : err);
+    }).then(function () { $("nt-save").disabled = false; });
+  });
+  $("nt-list").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-nedit]");
+    if (b) { openForm(notices.filter(function (x) { return x.id === b.getAttribute("data-nedit"); })[0]); window.scrollTo(0, 0); return; }
+    var d = e.target.closest("[data-ndel]"); if (!d) return;
+    var n = notices.filter(function (x) { return x.id === d.getAttribute("data-ndel"); })[0]; if (!n) return;
+    ask({ title: "이 공지를 삭제할까요?", text: "‘" + n.title + "’ 공지가 홈 화면과 공지사항 페이지에서 사라져요.", ok: "삭제", danger: true }).then(function (y) {
+      if (!y) return;
+      noticeStore.remove(n.id).then(function () { toast("삭제했어요"); if (ntEdit && ntEdit.id === n.id) $("nt-form").hidden = true; return loadNotices(); }, fail);
+    });
+  });
+  $("nt-import").addEventListener("click", function (e) {
+    if (!e.target.closest("#nt-import-btn")) return;
+    var samples = (window.SITE || {}).notices || [];
+    Promise.all(samples.map(function (s) { return noticeStore.save({ date: s.date, title: s.title, body: s.body || "", pinned: false }); }))
+      .then(function () { toast("가져왔어요"); return loadNotices(); }, fail);
   });
 })();

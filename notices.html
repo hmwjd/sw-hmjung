@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>공지사항 · 배움터</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  .nt{list-style:none;margin:0;padding:0;display:grid;gap:12px;max-width:860px}
+  .nt li{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:20px 24px;scroll-margin-top:90px}
+  .nt li.pin{border-color:#f1dcb4;background:#fffaf0}
+  .nt li:target{box-shadow:0 0 0 3px var(--accent)}
+  .nt time{color:var(--ink-3);font-size:14px;font-variant-numeric:tabular-nums}
+  .nt h2{font-size:19px;margin:4px 0 8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .nt p{margin:0;color:var(--ink-2);white-space:pre-wrap;word-break:break-word}
+</style>
+</head>
+<body data-page="notices">
+<header id="site-header"></header>
+
+<main class="wrap">
+  <div class="page-head">
+    <div class="eyebrow">Notice</div>
+    <h1>공지사항</h1>
+    <p>수업 일정과 안내를 확인하세요.</p>
+  </div>
+  <ul class="nt" id="list"><li class="muted">불러오는 중…</li></ul>
+</main>
+
+<footer id="site-footer"></footer>
+
+<script src="data/site-data.js"></script>
+<script src="data/firebase-config.js"></script>
+<script src="assets/fb.js"></script>
+<script src="assets/site-settings.js"></script>
+<script src="assets/common.js"></script>
+<script src="assets/notices.js"></script>
+<script>
+(function () {
+  function linkify(t) { return esc(t).replace(/(https?:\/\/[^\s<]+[^\s<.,)\]'"!?])/g, '<a href="$1" target="_blank" rel="noopener">$1</a>'); }
+  function draw(list) {
+    if (!list) return;
+    document.getElementById("list").innerHTML = list.map(function (n) {
+      return '<li id="n-' + esc(n.id || "") + '"' + (n.pinned ? ' class="pin"' : "") + "><time>" + esc(n.date || "") + "</time><h2>" +
+        (n.pinned ? '<span class="badge 모집중">고정</span>' : "") + esc(n.title) + "</h2><p>" + linkify(n.body || "") + "</p></li>";
+    }).join("") || '<li class="muted">아직 공지사항이 없어요.</li>';
+    if (location.hash) { var el = document.querySelector(location.hash.replace(/[^#\w-]/g, "")); if (el) el.scrollIntoView(); }
+  }
+  draw(noticeStore.cached());
+  noticeStore.list().then(draw, function (e) { console.warn(e); document.getElementById("list").innerHTML = '<li class="muted">공지사항을 불러오지 못했어요.</li>'; });
+})();
+</script>
+</body>
+</html>
