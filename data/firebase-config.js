@@ -11,7 +11,14 @@
      firestore.rules (보안 규칙)이 담당합니다.
    ========================================================= */
 
-window.FIREBASE_CONFIG = null;
+window.FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBVGkCdWuS0Nd_96soJSB7TiTmcp07QPaY",
+  authDomain: "sw-hmjung.firebaseapp.com",
+  projectId: "sw-hmjung",
+  storageBucket: "sw-hmjung.firebasestorage.app",
+  messagingSenderId: "513120488459",
+  appId: "1:513120488459:web:7fcc9c66e7caba60098b0e"
+};
 /* 예시)
 window.FIREBASE_CONFIG = {
   apiKey: "AIza...",
@@ -24,7 +31,7 @@ window.FIREBASE_CONFIG = {
 */
 
 /* 강사로 인정할 Google 계정 (firestore.rules 에도 똑같이 적어야 합니다) */
-window.TEACHER_EMAILS = ["teacher@gmail.com"];
+window.TEACHER_EMAILS = ["hmjung8964@gmail.com"];
 
 /* 데모 모드에서만 쓰는 강사 코드 (Firebase 연결 후에는 Google 로그인으로 대체) */
 window.DEMO_TEACHER_CODE = "teacher";
