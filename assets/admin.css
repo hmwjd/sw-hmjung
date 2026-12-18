@@ -67,6 +67,16 @@ body.mg-wide .mg-lessons{grid-template-columns:minmax(0,1fr)!important}
 @container ed (max-width:700px){.mg-uploads{grid-template-columns:1fr}}
 .mg-side-btns{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
 .mg-side-btns .btn{justify-content:center;padding:10px 8px;font-size:14px}
+.mg-side-btns .btn.wide{grid-column:1/-1}
+.mg-pane select{appearance:auto}
+.mg-co{display:flex;gap:14px;align-items:flex-start;background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.mg-co div.i{flex:1;min-width:0}
+.mg-co b{display:block;font-size:16px;margin-top:6px}
+.mg-co small{display:block;color:var(--ink-3);font-size:13px;margin-top:2px}
+.mg-co .acts{display:flex;gap:4px;flex:none;flex-wrap:wrap;justify-content:flex-end;max-width:240px}
+.mg-co .acts .mini{border:1px solid var(--line);background:#fff;font-size:12.5px;padding:5px 9px}
+.mg-co .acts .mini.del{color:var(--bad)}
+@container ed (max-width:640px){.mg-co{flex-wrap:wrap}.mg-co .acts{max-width:none;justify-content:flex-start}}
 .mg-side-btns .btn.on{background:#fff;border-color:var(--primary-2);color:var(--primary)}
 .mg-nt-form{margin-bottom:16px}
 .mg-nt-list{display:grid;gap:8px}

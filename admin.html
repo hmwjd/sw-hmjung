@@ -43,6 +43,7 @@
     <div class="mg-side-btns">
       <button class="btn btn-ghost" id="site-btn">⚙️ 사이트 정보</button>
       <button class="btn btn-ghost" id="notice-btn">📢 공지사항</button>
+      <button class="btn btn-ghost wide" id="course-btn">📚 강의 안내</button>
     </div>
     <div class="mg-list-h"><h3>내 강의실 <span id="db-count"></span></h3><button class="mini" id="reload-list" title="목록 새로 불러오기">↻</button></div>
     <input class="mg-filter" id="list-q" type="search" placeholder="제목·입장코드 찾기" aria-label="강의실 찾기">
@@ -127,6 +128,38 @@
         </div>
       </form>
       <div id="nt-list" class="mg-nt-list"></div>
+    </section>
+
+    <!-- 강의 안내 -->
+    <section class="mg-pane" id="course-pane" hidden>
+      <div class="mg-ed-head">
+        <div><small class="muted">강의 안내 페이지 · 홈 화면 ‘지금 열린 강의’</small><h2>📚 강의 안내</h2></div>
+        <span class="sp"></span>
+        <a class="btn btn-ghost btn-sm" href="courses.html" target="_blank" rel="noopener">강의 안내 보기 ↗</a>
+        <button class="btn btn-primary btn-sm" id="co-new">＋ 새 강의</button>
+      </div>
+      <div class="mg-err" id="co-import" hidden style="background:var(--accent-soft);color:#6b5530"></div>
+      <form class="card mg-nt-form" id="co-form" hidden autocomplete="off">
+        <h3 id="co-form-h" style="font-size:17px;margin:0 0 12px">새 강의</h3>
+        <div class="mg-grid">
+          <label class="full">강의명<input id="co-title" maxlength="80" required placeholder="예: 엑셀 기초"></label>
+          <label>상태
+            <select id="co-status"><option>모집중</option><option>진행중</option><option>종료</option></select>
+          </label>
+          <label>대상<input id="co-target" maxlength="80" placeholder="예: 컴퓨터가 처음인 성인"></label>
+          <label>기간<input id="co-period" maxlength="60" placeholder="예: 2027-03-02 ~ 2027-04-24 (8주)"></label>
+          <label>일정<input id="co-schedule" maxlength="60" placeholder="예: 매주 화·목 10:00 – 12:00"></label>
+          <label class="full">장소<input id="co-place" maxlength="80" placeholder="예: OO 평생학습관 2층 컴퓨터실 / 온라인(줌)"></label>
+          <label class="full">소개 <small>강의 카드에 보이는 두세 줄</small><textarea id="co-summary" rows="3" maxlength="400"></textarea></label>
+          <label class="full">커리큘럼 <small>한 줄에 한 주씩 (1주, 2주… 번호는 자동)</small><textarea id="co-curri" rows="6" maxlength="2000" placeholder="키보드·마우스와 친해지기&#10;한글 기본자리 타자 연습&#10;…"></textarea></label>
+          <label class="full">신청 방법<input id="co-apply" maxlength="200" placeholder="예: 전화(010-…) 또는 학습관 안내데스크에서 신청"></label>
+        </div>
+        <div class="mg-actions">
+          <button class="btn btn-primary" type="submit" id="co-save">저장</button>
+          <button class="btn btn-ghost" type="button" id="co-cancel">취소</button>
+        </div>
+      </form>
+      <div id="co-list" class="mg-nt-list"></div>
     </section>
 
     <div id="ed" hidden>
@@ -278,6 +311,7 @@
 <script src="data/firebase-config.js"></script>
 <script src="assets/fb.js"></script>
 <script src="assets/site-settings.js"></script>
+<script src="assets/courses-store.js"></script>
 <script src="assets/common.js"></script>
 <script src="assets/vendor/marked.min.js"></script>
 <script src="assets/vendor/qrcode.js"></script>

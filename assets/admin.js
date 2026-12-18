@@ -716,8 +716,8 @@
 
   /* 오른쪽 화면 바꾸기: 강의실 편집 / 사이트 정보 / 공지사항 */
   function showPane(name) {
-    $("site-pane").hidden = name !== "site"; $("notice-pane").hidden = name !== "notice";
-    $("site-btn").classList.toggle("on", name === "site"); $("notice-btn").classList.toggle("on", name === "notice");
+    $("site-pane").hidden = name !== "site"; $("notice-pane").hidden = name !== "notice"; $("course-pane").hidden = name !== "course";
+    $("site-btn").classList.toggle("on", name === "site"); $("notice-btn").classList.toggle("on", name === "notice"); $("course-btn").classList.toggle("on", name === "course");
     if (name) { $("ed").hidden = true; $("empty").hidden = true; }
   }
 
@@ -790,5 +790,84 @@
     var samples = (window.SITE || {}).notices || [];
     Promise.all(samples.map(function (s) { return noticeStore.save({ date: s.date, title: s.title, body: s.body || "", pinned: false }); }))
       .then(function () { toast("가져왔어요"); return loadNotices(); }, fail);
+  });
+
+  /* ---------- 강의 안내 ---------- */
+  var courses = [], coEdit = null;
+  var CO_F = [["co-title", "title"], ["co-status", "status"], ["co-target", "target"], ["co-period", "period"], ["co-schedule", "schedule"], ["co-place", "place"], ["co-summary", "summary"], ["co-apply", "apply"]];
+  function loadCourses() {
+    $("co-list").innerHTML = '<p class="muted">불러오는 중…</p>';
+    return courseStore.list({ anonymous: false }).then(function (list) {
+      courses = list; drawCourses();
+      var show = !!window.FIREBASE_CONFIG && !list.length && courseStore.samples.length;
+      $("co-import").hidden = !show;
+      if (show) $("co-import").innerHTML = "아직 Firebase에 저장된 강의가 없어요. <code>site-data.js</code>에 있던 예시 강의 " + courseStore.samples.length + '개를 가져올까요? <button class="btn btn-ghost btn-sm" id="co-import-btn">가져오기</button>';
+    }, function (e) {
+      console.error(e);
+      $("co-list").innerHTML = '<div class="mg-err">강의 안내를 불러오지 못했어요. Firebase 규칙을 새로 게시했는지 확인해 주세요.</div>';
+    });
+  }
+  function drawCourses() {
+    $("co-list").innerHTML = courses.map(function (c, i) {
+      return '<div class="mg-co"><div class="i"><span class="badge ' + esc(c.status || "모집중") + '">' + esc(c.status || "모집중") + "</span><b>" + esc(c.title) + "</b>" +
+        "<small>" + esc([c.schedule, c.period].filter(Boolean).join(" · ")) + "</small><small>" + esc(c.place || "") + "</small></div>" +
+        '<div class="acts"><button class="mini" data-cmv="' + i + '|-1" title="위로">↑</button><button class="mini" data-cmv="' + i + '|1" title="아래로">↓</button>' +
+        '<button class="mini" data-cedit="' + esc(c.id) + '">✏️ 수정</button><button class="mini del" data-cdel="' + esc(c.id) + '">🗑 삭제</button></div></div>';
+    }).join("") || '<p class="muted">아직 강의가 없어요. ＋ 새 강의를 눌러 만들어 보세요.</p>';
+  }
+  function openCourse(c) {
+    coEdit = c || null;
+    $("co-form-h").textContent = c ? "강의 수정" : "새 강의";
+    CO_F.forEach(function (f) { $(f[0]).value = c ? c[f[1]] || "" : ""; });
+    if (!c) $("co-status").value = "모집중";
+    $("co-curri").value = c ? (c.curriculum || []).join("\n") : "";
+    $("co-form").hidden = false; window.scrollTo(0, 0); $("co-title").focus();
+  }
+  $("course-btn").addEventListener("click", function () {
+    flushSave();
+    M = null; curSid = null; editing = false;
+    showPane("course"); renderList();
+    $("co-form").hidden = true;
+    loadCourses();
+  });
+  $("co-new").addEventListener("click", function () { openCourse(null); });
+  $("co-cancel").addEventListener("click", function () { $("co-form").hidden = true; });
+  $("co-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var c = coEdit ? JSON.parse(JSON.stringify(coEdit)) : { order: courses.length ? Math.max.apply(null, courses.map(function (x) { return x.order || 0; })) + 1 : 0 };
+    CO_F.forEach(function (f) { c[f[1]] = $(f[0]).value.trim(); });
+    if (!c.title) return;
+    c.curriculum = $("co-curri").value.split(/\r?\n/).map(function (x) { return x.replace(/^\s*(\d+\s*주(차)?[.)·:]?|[-•*]|\d+[.)])\s*/, "").trim(); }).filter(Boolean);
+    $("co-save").disabled = true;
+    courseStore.save(c).then(function () {
+      $("co-form").hidden = true; toast(coEdit ? "강의를 고쳤어요" : "강의를 올렸어요"); return loadCourses();
+    }, function (err) {
+      fail(/permission/i.test(String(err && (err.code || err.message))) ? new Error("저장할 권한이 없어요. Firebase 규칙을 새로 게시했는지 확인해 주세요.") : err);
+    }).then(function () { $("co-save").disabled = false; });
+  });
+  $("co-list").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-cedit]");
+    if (b) { openCourse(courses.filter(function (x) { return x.id === b.getAttribute("data-cedit"); })[0]); return; }
+    var mv = e.target.closest("[data-cmv]");
+    if (mv) {
+      var p = mv.getAttribute("data-cmv").split("|"), a = +p[0], t = a + +p[1];
+      if (t < 0 || t >= courses.length) return;
+      var x = courses.splice(a, 1)[0]; courses.splice(t, 0, x);
+      courses.forEach(function (c, i) { c.order = i; });
+      drawCourses();
+      Promise.all([courses[a], courses[t]].map(function (c) { return courseStore.save(c); })).catch(fail);
+      return;
+    }
+    var d = e.target.closest("[data-cdel]"); if (!d) return;
+    var c = courses.filter(function (x) { return x.id === d.getAttribute("data-cdel"); })[0]; if (!c) return;
+    ask({ title: "이 강의를 삭제할까요?", text: "‘" + c.title + "’ 이(가) 강의 안내 페이지와 홈 화면에서 사라져요. 강의실과 교안은 그대로 남아요.", ok: "삭제", danger: true }).then(function (y) {
+      if (!y) return;
+      courseStore.remove(c.id).then(function () { toast("삭제했어요"); if (coEdit && coEdit.id === c.id) $("co-form").hidden = true; return loadCourses(); }, fail);
+    });
+  });
+  $("co-import").addEventListener("click", function (e) {
+    if (!e.target.closest("#co-import-btn")) return;
+    Promise.all(courseStore.samples.map(function (s) { return courseStore.save(s); }))
+      .then(function () { toast("가져왔어요"); return loadCourses(); }, fail);
   });
 })();

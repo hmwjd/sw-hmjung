@@ -33,6 +33,12 @@ service cloud.firestore {
       allow write: if isTeacher();
     }
 
+    // 강의 안내 - 누구나 읽고, 강사만 쓰고 지워요
+    match /courses/{courseId} {
+      allow read: if true;
+      allow write: if isTeacher();
+    }
+
     // 관리자 페이지에서 만든 강의실
     // - 입장코드를 아는 사람만 열 수 있어요 (목록 보기는 강사만)
     // - 만들기·고치기·지우기는 강사만
