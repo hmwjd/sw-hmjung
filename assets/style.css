@@ -104,6 +104,8 @@ main{padding:40px 0 80px}
 .notice-list{list-style:none;margin:0;padding:0}
 .notice-list li{display:grid;grid-template-columns:110px 1fr;gap:16px;padding:16px 4px;border-bottom:1px solid var(--line)}
 .notice-list li:last-child{border-bottom:0}
+.notice-list li.nt-row{cursor:pointer}
+.notice-list li.nt-row:hover strong a{text-decoration:underline}
 .notice-list time{color:var(--ink-3);font-variant-numeric:tabular-nums;font-size:15px}
 .notice-list strong{display:block}
 .notice-list span{color:var(--ink-2);font-size:15px}

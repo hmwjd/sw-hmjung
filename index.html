@@ -34,8 +34,9 @@
 
   <section class="section grid" style="grid-template-columns:1.4fr 1fr;gap:24px" id="bottom">
     <div>
-      <div class="section-head"><h2>공지사항</h2><a href="notices.html">전체 보기 →</a></div>
-      <div class="card" style="padding:8px 20px"><ul class="notice-list" id="notices"></ul></div>
+      <div class="section-head"><h2>공지사항</h2><a class="btn btn-ghost btn-sm" href="notices.html">전체 보기 →</a></div>
+      <div class="card" style="padding:8px 20px 16px"><ul class="notice-list" id="notices"></ul>
+        <a class="btn btn-ghost" href="notices.html" style="width:100%;justify-content:center;margin-top:8px">공지사항 전체 보기</a></div>
     </div>
     <div>
       <div class="section-head"><h2>강사 소개</h2></div>
@@ -97,10 +98,13 @@
     var el = document.getElementById("notices");
     if (!list) { el.innerHTML = '<li><span class="muted">불러오는 중…</span></li>'; return; }
     el.innerHTML = list.slice(0, 5).map(function (n) {
-      return "<li><time>" + esc(n.date || "") + "</time><div><strong>" + (n.pinned ? '<span class="badge 모집중" style="margin-right:6px">고정</span>' : "") +
+      return '<li class="nt-row" data-href="notices.html#n-' + esc(n.id || "") + '"><time>' + esc(n.date || "") + "</time><div><strong>" + (n.pinned ? '<span class="badge 모집중" style="margin-right:6px">고정</span>' : "") +
         '<a href="notices.html#n-' + esc(n.id || "") + '" style="color:inherit">' + esc(n.title) + "</a></strong><span>" + esc(String(n.body || "").split("\n")[0]) + "</span></div></li>";
     }).join("") || '<li><span class="muted">아직 공지사항이 없어요.</span></li>';
   }
+  document.getElementById("notices").addEventListener("click", function (e) {
+    var li = e.target.closest("[data-href]"); if (li && !e.target.closest("a")) location.href = li.getAttribute("data-href");
+  });
   drawNotices(noticeStore.cached());
   noticeStore.list().then(drawNotices, function (e) { console.warn(e); });
 })();
