@@ -16,7 +16,7 @@
   function ask(o) {
     return new Promise(function (resolve) {
       $("ask-h").textContent = o.title; $("ask-p").textContent = o.text || "";
-      $("ask-in").hidden = !o.input; $("ask-in").value = o.value || ""; $("ask-in").placeholder = o.placeholder || "";
+      $("ask-in").hidden = !o.input; $("ask-in").classList.toggle("code", !!o.code); $("ask-in").value = o.value || ""; $("ask-in").placeholder = o.placeholder || "";
       $("ask-err").textContent = "";
       $("ask-ok").textContent = o.ok || "확인";
       $("ask-ok").style.background = o.danger ? "var(--bad)" : "";
@@ -36,7 +36,7 @@
     });
   }
   function askCode(title, text) {
-    return ask({ title: title, text: text, input: true, placeholder: "예: HWP2027", ok: "다음",
+    return ask({ title: title, text: text, input: true, code: true, placeholder: "예: HWP2027", ok: "다음",
       validate: function (v) { return CODE_RE.test(up(v)) ? "" : "영문·숫자·- 로 4~20자를 적어 주세요."; } })
       .then(function (v) {
         if (!v) return null;
@@ -108,19 +108,37 @@
   $("db-list").addEventListener("click", function (e) { var b = e.target.closest("[data-open]"); if (b) openClass(b.getAttribute("data-open")); });
   $("file-list").addEventListener("click", function (e) { var b = e.target.closest("[data-import]"); if (b) importFile(b.getAttribute("data-import"), b); });
 
+  var STARTER = function (title) {
+    return "# 1차시 · " + title + " 시작하기\n\n" +
+      "이번 차시에서 배울 내용을 한두 줄로 소개해요.\n\n" +
+      "> [!NOTE] 이번 차시를 마치면\n> 무엇을 할 수 있게 되는지 적어요.\n\n" +
+      "## 1-1. 첫 번째 활동 (10분)\n\n" +
+      "### STEP 1 · 할 일 (3분)\n\n설명을 적어요. 캡처 이미지는 Ctrl+V로 붙여 넣으세요.\n\n" +
+      "### STEP 2 · 다음 할 일 (5분)\n\n설명을 적어요.\n\n" +
+      "> [!TIP] 도움말\n> 알아 두면 좋은 내용을 적어요.\n\n" +
+      "## 1차시 확인 퀴즈\n\n```quiz\nQ. 질문을 적어요\n- 보기 1\n- [x] 정답 보기\n- 보기 3\n> 해설을 적어요\n```\n";
+  };
   $("new-btn").addEventListener("click", function () {
-    askCode("새 강의실 입장코드", "수강생이 입력할 코드예요. 나중에 바꿀 수도 있어요.").then(function (code) {
-      if (!code) return;
+    flushSave();
+    var code;
+    askCode("새 강의실 ① 입장코드", "수강생이 입력할 코드예요. 나중에 바꿀 수도 있어요.").then(function (c) {
+      if (!c) return null;
+      code = c;
+      return ask({ title: "새 강의실 ② 강의 제목", text: "목록과 강의실 맨 위에 보이는 이름이에요.", input: true, placeholder: "예: 엑셀 기초",
+        validate: function (v) { return v ? "" : "강의 제목을 적어 주세요."; } });
+    }).then(function (title) {
+      if (!title) return;
       var sid = nid();
       var meta = {
-        code: code, title: "새 강의실", subtitle: "", surveyUrl: "", open: true,
-        board: { id: code.toLowerCase(), title: "소통 보드", color: COLORS[0], columns: ["공지사항", "질문게시판", "작품 자랑", "정보 공유"] },
-        days: [{ title: "1회차", sessions: [{ id: sid, title: "1차시" }] }]
+        code: code, title: title, subtitle: "", surveyUrl: "", open: true,
+        board: { id: code.toLowerCase(), title: title + " 소통 보드", color: COLORS[0], columns: ["공지사항", "질문게시판", "작품 자랑", "정보 공유"] },
+        days: [{ title: "1회차", sessions: [{ id: sid, title: "1차시 · " + title + " 시작하기" }] }]
       };
-      return ST.saveSession(code, sid, "# 1차시\n\n오늘 배울 내용을 소개해요.\n\n## 1-1. 첫 번째 활동 (10분)\n\n### STEP 1 · 할 일 (3분)\n\n설명을 적어요.\n")
+      return ST.saveSession(code, sid, STARTER(title))
         .then(function () { return ST.save(meta); })
         .then(function () { return loadList(code); })
-        .then(function () { openClass(code, "info"); $("f-title").select(); toast("강의실을 만들었어요. 제목을 적고 저장하세요"); });
+        .then(function () { return openClass(code, "lessons"); })
+        .then(function () { selectSession(sid); startEdit(); toast("강의실을 만들었어요. 예시 내용을 고쳐 쓰고 💾 저장을 누르세요"); });
     }).catch(fail);
   });
 
@@ -293,7 +311,7 @@
       (d.sessions = d.sessions || []).push({ id: sid, title: title });
       mds[sid] = "# " + title + "\n\n";
       flushSave();
-      ST.saveSession(M.code, sid, mds[sid]).then(function () { return saveMeta(); }).then(function () { selectSession(sid); $("s-title").select(); }).catch(fail);
+      ST.saveSession(M.code, sid, mds[sid]).then(function () { return saveMeta(); }).then(function () { selectSession(sid); startEdit(); $("s-title").select(); }).catch(fail);
       return;
     }
     if ((v = b.getAttribute("data-smv"))) {
@@ -320,46 +338,81 @@
     M.days.push({ title: (M.days.length + 1) + "회차", sessions: [] }); renderOutline(); saveMeta();
   });
 
-  /* ---------- 교안 편집기 ---------- */
-  var dirty = false, saveT = null, pvT = null;
+  /* ---------- 교안: 보기 · 편집 · 저장 ---------- */
+  var dirty = false, editing = false, pvT = null;
   function setSt(t, cls) { $("save-st").textContent = t; $("save-st").className = "ad-save" + (cls ? " " + cls : ""); }
+  function hasBody(md) { return String(md || "").replace(/^#\s.*$/m, "").trim().length > 0; }
   function selectSession(sid) {
     curSid = sid;
     renderOutline();
     $("w").hidden = !sid; $("w-empty").hidden = !!sid;
-    if (!sid) return;
-    var f = findS(sid);
-    $("s-title").value = f ? f.s.title : "";
-    $("md").value = mds[sid] || "";
-    dirty = false; setSt("저장됨");
-    preview();
+    if (sid) showView();
   }
+  function showView() {
+    editing = false; dirty = false;
+    $("view-mode").hidden = false; $("edit-mode").hidden = true;
+    var f = findS(curSid), md = mds[curSid] || "";
+    $("s-name").textContent = f ? f.s.title : "";
+    if (hasBody(md)) Lesson.render($("view"), md, { image: image, steps: false, toast: toast });
+    else $("view").innerHTML = '<div class="ad-empty"><h2 style="font-size:20px">아직 내용이 없어요</h2><p class="muted">위의 <b>✏️ 편집</b>을 눌러 마크다운으로 교안을 써 주세요.</p></div>';
+  }
+  function startEdit() {
+    if (!curSid) return;
+    var f = findS(curSid);
+    editing = true; dirty = false;
+    $("view-mode").hidden = true; $("edit-mode").hidden = false;
+    $("s-title").value = f ? f.s.title : "";
+    $("md").value = mds[curSid] || "";
+    setSt("저장됨");
+    preview();
+    setTimeout(function () { $("md").focus({ preventScroll: true }); window.scrollTo(0, 0); }, 30);
+  }
+  /* 편집 중인 내용(본문 + 차시 제목)을 저장. 다른 곳으로 옮길 때도 자동으로 불러요 */
   function flushSave() {
-    clearTimeout(saveT);
-    if (!dirty || !curSid || !M) return Promise.resolve();
-    var sid = curSid, code = M.code, md = $("md").value;
-    mds[sid] = md; dirty = false; setSt("저장하는 중…", "dirty");
+    if (!editing || !dirty || !curSid || !M) return Promise.resolve(true);
+    var sid = curSid, code = M.code, md = $("md").value, f = findS(sid);
+    var title = $("s-title").value.trim() || "차시", titleChanged = f && f.s.title !== title;
+    if (f) f.s.title = title;
+    setSt("저장하는 중…", "dirty");
     return ST.saveSession(code, sid, md).then(function () {
-      if (curSid === sid) setSt("저장됨 " + new Date().toTimeString().slice(0, 5));
-    }, function (e) { dirty = true; setSt("저장 실패", "err"); fail(e); });
+      mds[sid] = md; if (curSid === sid) dirty = false;
+      if (titleChanged && M && M.code === code) { renderOutline(); return saveMeta(); }
+    }).then(function () {
+      setSt("저장됨 " + new Date().toTimeString().slice(0, 5)); return true;
+    }, function (e) { setSt("저장 실패", "err"); fail(e); return false; });
   }
   function changed() {
     dirty = true; setSt("저장 안 됨", "dirty");
-    clearTimeout(saveT); saveT = setTimeout(flushSave, 1500);
     clearTimeout(pvT); pvT = setTimeout(preview, 250);
   }
-  $("md").addEventListener("input", changed);
-  $("s-title").addEventListener("change", function () {
-    var f = findS(curSid); if (!f) return;
-    f.s.title = $("s-title").value.trim() || "차시"; renderOutline(); saveMeta();
+  /* 차시 제목 칸과 본문 맨 위 "# 제목" 을 서로 맞춰요 */
+  $("md").addEventListener("input", function () {
+    var m = $("md").value.match(/^#\s+(.+)$/m);
+    if (m) $("s-title").value = Lesson.strip(m[1]);
+    changed();
+  });
+  $("s-title").addEventListener("input", function () {
+    var ta = $("md"), t = $("s-title").value;
+    if (/^#\s+.*$/m.test(ta.value)) ta.value = ta.value.replace(/^#\s+.*$/m, "# " + t);
+    else ta.value = "# " + t + "\n\n" + ta.value;
+    changed();
+  });
+  $("edit-btn").addEventListener("click", startEdit);
+  $("save-btn").addEventListener("click", function () {
+    var wasDirty = dirty;
+    flushSave().then(function (ok) { if (ok) { toast(wasDirty ? "저장했어요" : "바뀐 내용이 없어요"); showView(); } });
+  });
+  $("cancel-btn").addEventListener("click", function () {
+    if (!dirty) return showView();
+    ask({ title: "저장하지 않고 닫을까요?", text: "고친 내용이 사라져요.", ok: "닫기", danger: true }).then(function (y) { if (y) showView(); });
   });
   document.addEventListener("keydown", function (e) {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s" && !$("main").hidden) {
       e.preventDefault();
-      if (curSid && tab === "lessons") flushSave();
+      if (editing) flushSave().then(function (ok) { if (ok) toast("저장했어요"); });
     }
   });
-  window.addEventListener("beforeunload", function (e) { if (dirty) { flushSave(); e.preventDefault(); e.returnValue = ""; } });
+  window.addEventListener("beforeunload", function (e) { if (editing && dirty) { e.preventDefault(); e.returnValue = ""; } });
 
   function image(id) {
     return imgCache[id] || (imgCache[id] = ST.getImage(M.code, id).catch(function () { return null; }));
@@ -370,6 +423,25 @@
     Lesson.render(el, md, { image: image, steps: false, toast: toast });
     el.parentNode.scrollTop = sc;
   }
+
+  /* 마크다운 도움말 */
+  var HELP = [
+    ["# 차시 제목", "맨 위에 한 번. 차시의 큰 제목"],
+    ["## 1-1. 소제목 (10분)", "목차에 나오는 제목"],
+    ["### STEP 1 · 할 일 (3분)", "STEP 으로 시작하면 ‘완료하기’ 체크와 워크시트 진도"],
+    ["### 그냥 작은 제목", "목차에 들여 써서 나와요"],
+    ["**굵게**", "굵은 글자"],
+    ["- 항목", "점 목록 (1. 항목 은 번호 목록)"],
+    ["[글자](https://주소)", "링크 (새 창으로 열려요)"],
+    ["![설명](img:…)", "이미지 — 🖼 버튼이나 Ctrl+V 로 넣으면 자동으로 써져요"],
+    ["> [!TIP] 제목\n> 내용", "초록 도움말 상자 ([!NOTE] 파랑, [!WARN] 빨강)"],
+    ["| 칸 | 칸 |\n|---|---|\n| 값 | 값 |", "표"],
+    ["```quiz\nQ. 질문\n- 보기\n- [x] 정답\n> 해설\n```", "확인 퀴즈 ([x] 가 정답)"],
+    ["`Ctrl` + `S`", "키보드 키처럼 보이게"],
+    ["빈 줄", "문단을 나눠요. 줄만 바꾸면 한 문단으로 이어져요"]
+  ];
+  $("md-help").innerHTML = "<table><thead><tr><th>이렇게 쓰면</th><th>이렇게 보여요</th></tr></thead><tbody>" +
+    HELP.map(function (h) { return "<tr><td><pre>" + esc(h[0]) + "</pre></td><td>" + esc(h[1]) + "</td></tr>"; }).join("") + "</tbody></table>";
 
   /* 도구 막대 */
   function insert(text, selFrom, selLen, replaceSel) {
@@ -392,6 +464,8 @@
     h2: function () { insert("\n## 소제목 (10분)\n\n", 4, 3); },
     step: function () { var n = nextStep(); insert("\n### STEP " + n + " · 할 일 (3분)\n\n설명을 적어요.\n", ("\n### STEP " + n + " · ").length, 2); },
     bold: function () { wrap("**", "**", "굵은 글자"); },
+    list: function () { insert("\n- 첫 번째\n- 두 번째\n", 3, 4); },
+    help: function () { var h = $("md-help"); h.hidden = !h.hidden; $("help-btn").classList.toggle("on", !h.hidden); },
     tip: function () { insert("\n> [!TIP] 도움말\n> 내용을 적어요.\n", 18, 7); },
     warn: function () { insert("\n> [!WARN] 막혔을 때\n> 해결 방법을 적어요.\n", 20, 10); },
     table: function () { insert("\n| 항목 | 내용 |\n|---|---|\n| | |\n| | |\n"); },
@@ -427,7 +501,7 @@
   }
   function uploadImage(file) {
     if (!file || !/^image\//.test(file.type)) return;
-    if (!curSid) { toast("먼저 차시를 골라 주세요"); return; }
+    if (!curSid || !editing) { toast("✏️ 편집을 누른 뒤 이미지를 넣어 주세요"); return; }
     toast("이미지를 올리는 중…");
     shrink(file).then(function (data) { return ST.addImage(M.code, data).then(function (id) { imgCache[id] = Promise.resolve(data); return id; }); })
       .then(function (id) { insert("\n![이미지 설명](img:" + id + ")\n", 3, 6); toast("이미지를 넣었어요. 설명을 적어 주세요"); })
@@ -458,7 +532,8 @@
         if (!y) return;
         $("md").value = text; changed();
         var t = text.match(/^#\s+(.+)$/m);
-        if (t) { $("s-title").value = Lesson.strip(t[1]); $("s-title").dispatchEvent(new Event("change")); }
+        if (t) $("s-title").value = Lesson.strip(t[1]);
+        changed();
         toast("불러왔어요");
       });
     };

@@ -104,29 +104,47 @@
           <div class="ad-writer card" id="writer">
             <div class="ad-empty" id="w-empty"><p class="muted">왼쪽에서 차시를 고르거나 추가해 주세요.</p></div>
             <div id="w" hidden>
-              <div class="ad-w-head">
-                <input id="s-title" maxlength="80" aria-label="차시 제목" placeholder="차시 제목">
-                <span class="ad-save" id="save-st">저장됨</span>
+              <!-- 보기 모드 -->
+              <div id="view-mode">
+                <div class="ad-w-head">
+                  <h3 class="ad-s-name" id="s-name"></h3>
+                  <span class="ad-save" id="view-st"></span>
+                  <button class="btn btn-primary btn-sm" id="edit-btn">✏️ 편집</button>
+                </div>
+                <div class="ad-view"><article class="doc" id="view"></article></div>
               </div>
-              <div class="ad-tools" id="tools">
-                <button data-ins="h2" title="큰 제목">큰 제목</button>
-                <button data-ins="step" title="STEP 제목 (워크시트 진도)">STEP</button>
-                <button data-ins="bold" title="굵게"><b>가</b></button>
-                <button data-ins="img" title="이미지 올리기">🖼 이미지</button>
-                <button data-ins="tip">💡 도움말</button>
-                <button data-ins="warn">⚠️ 주의</button>
-                <button data-ins="table">표</button>
-                <button data-ins="quiz">퀴즈</button>
-                <button data-ins="link">링크</button>
-                <span class="sp"></span>
-                <button data-ins="mdfile" title=".md 파일 불러오기">파일 불러오기</button>
-                <button data-ins="preview" id="pv-btn" class="on">미리보기</button>
+
+              <!-- 편집 모드 -->
+              <div id="edit-mode" hidden>
+                <div class="ad-w-head">
+                  <input id="s-title" maxlength="80" aria-label="차시 제목" placeholder="차시 제목 (예: 3차시 · 표 만들기)">
+                  <span class="ad-save" id="save-st">저장됨</span>
+                  <button class="btn btn-ghost btn-sm" id="cancel-btn">취소</button>
+                  <button class="btn btn-primary btn-sm" id="save-btn">💾 저장</button>
+                </div>
+                <div class="ad-tools" id="tools">
+                  <button data-ins="h2" title="목차에 나오는 큰 제목">큰 제목</button>
+                  <button data-ins="step" title="STEP 제목 (워크시트 진도에 잡혀요)">STEP</button>
+                  <button data-ins="bold" title="굵게"><b>가</b></button>
+                  <button data-ins="list" title="목록">• 목록</button>
+                  <button data-ins="img" title="이미지 올리기 (Ctrl+V로 붙여 넣어도 돼요)">🖼 이미지</button>
+                  <button data-ins="tip">💡 도움말</button>
+                  <button data-ins="warn">⚠️ 주의</button>
+                  <button data-ins="table">표</button>
+                  <button data-ins="quiz">퀴즈</button>
+                  <button data-ins="link">링크</button>
+                  <span class="sp"></span>
+                  <button data-ins="help" id="help-btn">마크다운 도움말</button>
+                  <button data-ins="mdfile" title=".md 파일 불러오기">파일 불러오기</button>
+                  <button data-ins="preview" id="pv-btn" class="on">미리보기</button>
+                </div>
+                <div class="ad-help" id="md-help" hidden></div>
+                <div class="ad-split" id="split">
+                  <textarea id="md" spellcheck="false" placeholder="여기에 마크다운으로 교안을 써요. 오른쪽에 바로 미리보기가 보여요."></textarea>
+                  <div class="ad-preview"><article class="doc" id="pv"></article></div>
+                </div>
+                <div class="muted" style="font-size:13px;margin-top:8px"><b>Ctrl+S</b> 저장 · 캡처 이미지는 <b>Ctrl+V</b>로 붙여 넣기 · <b>.md</b> 파일은 끌어다 놓기</div>
               </div>
-              <div class="ad-split" id="split">
-                <textarea id="md" spellcheck="false" placeholder="여기에 교안을 써요. 캡처 이미지는 Ctrl+V로 바로 붙여 넣을 수 있어요."></textarea>
-                <div class="ad-preview"><article class="doc" id="pv"></article></div>
-              </div>
-              <div class="muted" style="font-size:13px;margin-top:8px">쓰는 동안 자동 저장돼요 · <b>Ctrl+S</b> 바로 저장 · 캡처 이미지는 <b>Ctrl+V</b>로 붙여 넣기</div>
             </div>
           </div>
         </div>
