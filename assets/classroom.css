@@ -18,6 +18,8 @@ body.in-class{overflow:hidden}
 .cr-brand{padding:18px 18px 12px}
 .cr-brand a.home{display:inline-flex;align-items:center;gap:8px;font-weight:700;color:var(--ink-2);font-size:14px}
 .cr-brand a.home .logo-mark{width:24px;height:24px;font-size:12px;border-radius:7px}
+.cr-brand a.home .logo-mark.has-img{width:auto;height:auto}
+.cr-brand a.home .logo-mark.has-img img{height:40px}
 .cr-brand h1{font-size:19px;margin:12px 0 4px;line-height:1.35}
 .cr-brand small{color:var(--ink-3);font-size:13px}
 .cr-search{padding:4px 14px 10px}
