@@ -38,12 +38,10 @@
     f.innerHTML = tabs.map(function (t) { return '<button class="chip' + (t === cur ? " on" : "") + '" data-t="' + t + '">' + t + "</button>"; }).join("");
     var items = (S.courses || []).filter(function (c) { return cur === "전체" || c.status === cur; });
     list.innerHTML = items.map(function (c) {
-      var count = (S.materials || []).filter(function (m) { return m.course === c.id; }).length;
       return '<article class="card course-full" id="' + esc(c.id) + '"><div>' +
         '<span class="badge ' + esc(c.status) + '">' + esc(c.status) + "</span><h2>" + esc(c.title) + '</h2><p class="summary">' + esc(c.summary) + "</p>" +
         '<ul class="meta"><li><b>대상</b>' + esc(c.target) + "</li><li><b>기간</b>" + esc(c.period) + "</li><li><b>일정</b>" + esc(c.schedule) + "</li><li><b>장소</b>" + esc(c.place) + "</li></ul>" +
         '<div class="apply">📝 ' + esc(c.apply || "") + "</div>" +
-        '<div class="course-actions"><a class="btn btn-primary btn-sm" href="materials.html?course=' + encodeURIComponent(c.id) + '">교안 ' + count + "개 보기</a></div>" +
         '</div><div><h3 style="font-size:17px">커리큘럼</h3><ol class="curri">' +
         (c.curriculum || []).map(function (w) { return "<li>" + esc(w) + "</li>"; }).join("") + "</ol></div></article>";
     }).join("") || '<div class="empty">해당하는 강의가 없습니다.</div>';

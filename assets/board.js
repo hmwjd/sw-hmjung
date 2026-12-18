@@ -27,7 +27,7 @@
 
   var seed = [
     { column: 0, pinned: true, name: "강사", title: "소통 보드 사용법", body: "질문은 '질문게시판'에, 완성한 작품은 '작품 자랑'에 올려 주세요.\n다른 분 글에 공감과 댓글도 남겨 주세요 😊" },
-    { column: 1, name: "강사", title: "실습 파일", body: "교안 자료실에서 받을 수 있어요.\n" + location.href.replace(/board\.html.*$/, "materials.html") }
+    { column: 1, name: "강사", title: "실습 파일", body: "실습 파일 링크는 이 칸에 올려 드릴게요." }
   ];
 
   var S = null, posts = [], q = "", openCmts = {}, cmtUnsub = {}, cmtData = {};

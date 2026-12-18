@@ -1,7 +1,7 @@
 /* =========================================================
    사이트 내용 설정 파일
    ---------------------------------------------------------
-   이 파일 하나만 고치면 홈페이지의 글, 강의, 교안, 공지가 바뀝니다.
+   사이트 정보·공지·강의 안내는 관리자 페이지에서 고쳐요. 여기 값은 기본값이에요.
    GitHub 저장소에서 이 파일을 열고 연필(✏️) 아이콘으로 수정한 뒤
    "Commit changes"를 누르면 1~2분 뒤 사이트에 반영됩니다.
 
@@ -26,7 +26,7 @@ window.SITE = {
      course: 아래 courses의 id / 비워두려면 today: null */
   today: {
     course: "hangul-doc",
-    message: "오늘은 3주차 ‘표 만들기’를 배웁니다. 교안 자료실에서 3주차 자료를 열어 주세요."
+    message: "오늘은 3주차 ‘표 만들기’를 배웁니다. 강의실에 입장해 3차시 교안을 열어 주세요."
   },
 
   /* ---------- 공지사항 (위에 쓴 것이 먼저 보입니다) ---------- */
@@ -95,26 +95,12 @@ window.SITE = {
     }
   ],
 
-  /* ---------- 교안 자료 ----------
-     파일은 저장소의 materials 폴더에 올리고 url에 경로를 적습니다.
-     type: "pdf" | "ppt" | "hwp" | "doc" | "link" | "video"
-     (pdf는 사이트 안에서 바로 열리고, 나머지는 다운로드/새 창으로 열립니다) */
-  materials: [
-    { course: "hangul-doc", week: 3, title: "3주차 – 표 만들기", date: "2026-12-14", type: "pdf", url: "materials/sample.pdf" },
-    { course: "hangul-doc", week: 2, title: "2주차 – 글자 모양과 문단 모양", date: "2026-12-07", type: "pdf", url: "materials/sample.pdf" },
-    { course: "hangul-doc", week: 2, title: "2주차 실습 파일 (안내문)", date: "2026-12-07", type: "hwp", url: "materials/sample.pdf" },
-    { course: "hangul-doc", week: 1, title: "1주차 – 한글 화면 구성과 저장", date: "2026-11-30", type: "pdf", url: "materials/sample.pdf" },
-    { course: "computer-basic", week: 0, title: "수업 미리보기 – 키보드 손가락 배치표", date: "2026-12-18", type: "pdf", url: "materials/sample.pdf" },
-    { course: "ai-basic", week: 6, title: "6주차 – AI 안전하게 쓰기", date: "2026-10-20", type: "pdf", url: "materials/sample.pdf" },
-    { course: "ai-basic", week: 0, title: "참고 영상 모음", date: "2026-10-20", type: "link", url: "https://www.youtube.com" }
-  ],
-
   /* ---------- 타자 연습에 추가할 나만의 문장 ----------
      수업 내용과 관련된 문장을 넣으면 문장 연습에 함께 나옵니다. */
   typing: {
     customSentences: {
       ko: [
-        "오늘 배운 내용은 교안 자료실에서 다시 볼 수 있습니다."
+        "오늘 배운 내용은 강의실에서 다시 볼 수 있습니다."
       ],
       en: []
     }
