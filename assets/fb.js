@@ -2,8 +2,18 @@
 (function () {
   var VER = "10.12.2", base = "https://www.gstatic.com/firebasejs/" + VER + "/", p = null;
 
-  window.isTeacherEmail = function (email) {
-    return !!email && (window.TEACHER_EMAILS || []).map(function (x) { return String(x).toLowerCase(); }).indexOf(String(email).toLowerCase()) > -1;
+  /* 최고관리자인가 (firebase-config.js 의 SUPER_ADMINS) */
+  window.isSuperEmail = function (email) {
+    return !!email && (window.SUPER_ADMINS || window.TEACHER_EMAILS || []).map(function (x) { return String(x).toLowerCase(); }).indexOf(String(email).toLowerCase()) > -1;
+  };
+  window.isTeacherEmail = window.isSuperEmail; // 예전 이름 호환
+
+  /* 로그인한 사람의 역할: "super"(최고관리자) | "manager"(일반관리자, admins/{이메일} 문서가 있음) | null */
+  window.adminRole = function (fb, u) {
+    if (!u || !u.email) return Promise.resolve(null);
+    var e = String(u.email).toLowerCase();
+    if (window.isSuperEmail(e)) return Promise.resolve("super");
+    return fb.F.getDoc(fb.F.doc(fb.db, "admins", e)).then(function (d) { return d.exists() ? "manager" : null; }, function () { return null; });
   };
 
   /* opts.anonymous === false 이면 익명 로그인을 하지 않습니다 (관리자 페이지) */

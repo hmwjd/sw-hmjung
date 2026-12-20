@@ -228,7 +228,7 @@
     if (S.user.teacher) { S.logout().then(function () { toast("강사 모드를 끝냈어요"); }); return; }
     if (S.mode === "demo") { $("t-err").textContent = ""; $("t-code").value = ""; $("tdlg").showModal(); return; }
     S.teacherLogin().then(function () {
-      if (!S.user.teacher) toast("이 Google 계정은 강사로 등록되어 있지 않아요");
+      if (!S.user.teacher) toast("이 Google 계정은 관리자로 등록되어 있지 않아요");
       else toast("강사로 로그인했어요");
     }, function (err) { console.error(err); toast("로그인하지 못했어요"); });
   });

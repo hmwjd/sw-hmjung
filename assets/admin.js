@@ -2,6 +2,7 @@
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var up = window.classStoreUp, nid = window.classStoreId;
+  var ME = { role: null, email: null }, adminsCache = [];
   var ST, M = null, mds = {}, curSid = null, imgCache = {}, listCache = [];
   var CODE_RE = /^[A-Z0-9-]{4,20}$/;
   var COLORS = ["#3d2c6e", "#24477a", "#1f6b5a", "#8a3b2e", "#2d3a4a", "#6b4e16"];
@@ -55,17 +56,21 @@
     $("mode").className = "mg-mode" + (demo ? " demo" : "");
     $("mode").innerHTML = "<i></i>" + (demo ? "데모 모드 (이 브라우저에만 저장)" : "Firebase 연결됨");
     $("login-desc").innerHTML = demo
-      ? "아직 Firebase가 연결되지 않아 <b>데모 모드</b>예요. 저장한 내용은 이 브라우저에서만 보여요.<br>강사 코드는 <code>data/firebase-config.js</code>의 <code>DEMO_TEACHER_CODE</code>예요."
-      : "강사로 등록된 Google 계정으로 로그인해 주세요.";
+      ? "아직 Firebase가 연결되지 않아 <b>데모 모드</b>예요. 저장한 내용은 이 브라우저에서만 보여요.<br>최고관리자는 <code>DEMO_TEACHER_CODE</code>(기본 <code>teacher</code>), 일반관리자는 등록된 이메일을 적어요."
+      : "관리자로 등록된 Google 계정으로 로그인해 주세요.";
     $("login-demo").hidden = !demo;
     $("login-btn").textContent = demo ? "로그인" : "Google 계정으로 로그인";
     ST.onAuth(function (u) {
+      ME = u;
       $("who").textContent = u.teacher ? u.email || "" : "";
       $("logout").hidden = !u.teacher;
+      $("role-badge").textContent = u.role === "super" ? "최고관리자" : u.role === "manager" ? "일반관리자" : "관리자";
+      document.body.classList.toggle("role-manager", u.role === "manager");
       if (u.teacher) showMain();
       else {
+        mainShown = false;
         $("main").hidden = true; $("login").hidden = false;
-        if (u.email) $("l-err").textContent = u.email + " 계정은 강사로 등록되어 있지 않아요. firebase-config.js와 firestore.rules의 강사 이메일을 확인해 주세요.";
+        if (u.email) $("l-err").textContent = u.email + " 계정은 관리자로 등록되어 있지 않아요. 최고관리자에게 👥 관리자 관리에서 추가해 달라고 요청해 주세요.";
       }
     });
   }).catch(function (e) {
@@ -83,6 +88,8 @@
     $("login").hidden = true; $("main").hidden = false;
     if (mainShown) return;
     mainShown = true;
+    M = null; $("ed").hidden = true; $("empty").hidden = false; showPane(null);
+    if (ME.role === "super") ST.listAdmins().then(function (l) { adminsCache = l; renderList(); }, function () {});
     loadList();
   }
 
@@ -117,7 +124,8 @@
       (shown.map(function (c) {
         return '<div class="mg-item' + (c.code === sel ? " on" : "") + '">' +
           '<button class="mg-item-main" data-open="' + esc(c.code) + '" title="열어서 수정"><b>' + esc(c.title || "(제목 없음)") + "</b>" +
-          '<small><span class="code">' + esc(c.code) + "</span>" + (c.open === false ? '<span class="off">입장 닫힘</span>' : '<span class="on-t">입장 가능</span>') + "</small></button>" +
+          '<small><span class="code">' + esc(c.code) + "</span>" + (c.open === false ? '<span class="off">입장 닫힘</span>' : '<span class="on-t">입장 가능</span>') + "</small>" +
+          (ME.role === "super" ? '<small><span class="owner">담당 ' + esc(ownerName(c.owner)) + "</span></small>" : "") + "</button>" +
           '<div class="mg-item-act"><button class="mini" data-open="' + esc(c.code) + '">✏️ 수정</button><button class="mini del" data-del="' + esc(c.code) + '">🗑 삭제</button></div></div>';
       }).join("") || (listErr ? "" : '<p class="muted" style="font-size:14px;margin:4px">' + (q ? "찾는 강의실이 없어요." : "아직 없어요. ＋ 새 강의실을 눌러 만들어 보세요.") + "</p>"));
     var files = window.CLASSES || [];
@@ -159,12 +167,12 @@
       if (!title) return;
       var sid = nid();
       var meta = {
-        code: code, title: title, subtitle: "", surveyUrl: "", open: true,
+        code: code, title: title, subtitle: "", surveyUrl: "", open: true, owner: ME.email,
         board: { id: code.toLowerCase(), title: title + " 소통 보드", color: COLORS[0], columns: ["공지사항", "질문게시판", "작품 자랑", "정보 공유"] },
         days: [{ title: "1회차", sessions: [{ id: sid, title: "1차시 · " + title + " 시작하기" }] }]
       };
-      return ST.saveSession(code, sid, STARTER(title))
-        .then(function () { return ST.save(meta); })
+      return ST.save(meta)
+        .then(function () { return ST.saveSession(code, sid, STARTER(title)); })
         .then(function () { return loadList(code); })
         .then(function () { return openClass(code, "lessons"); })
         .then(function () { selectSession(sid); startEdit(); toast("강의실을 만들었어요. 예시 내용을 고쳐 쓰고 💾 저장을 누르세요"); });
@@ -176,7 +184,13 @@
     var c = (window.CLASSES || []).filter(function (x) { return up(x.code) === up(code); })[0];
     if (!c) return;
     btn.disabled = true; btn.textContent = "가져오는 중…";
-    var meta = { code: up(c.code), title: c.title, subtitle: c.subtitle || "", surveyUrl: c.surveyUrl || "", open: true, board: c.board ? JSON.parse(JSON.stringify(c.board)) : null, days: [] };
+    ST.get(c.code).catch(function () { return null; }).then(function (ex) {
+      if (ex) { toast("이미 다른 관리자가 가져간 강의실이에요"); btn.disabled = false; btn.textContent = "가져와서 편집"; return; }
+      doImport(c, btn);
+    });
+  }
+  function doImport(c, btn) {
+    var meta = { code: up(c.code), title: c.title, subtitle: c.subtitle || "", surveyUrl: c.surveyUrl || "", open: true, owner: ME.email, board: c.board ? JSON.parse(JSON.stringify(c.board)) : null, days: [] };
     var jobs = [];
     (c.days || []).forEach(function (d) {
       var day = { title: d.title, sessions: [] };
@@ -187,11 +201,14 @@
         jobs.push(fetch(s.file).then(function (r) { return r.ok ? r.text() : "# " + s.title + "\n"; }).catch(function () { return "# " + s.title + "\n"; })
           .then(function (md) {
             md = md.replace(/(!\[[^\]]*\]\()(?!https?:|data:|img:|\/)([^)\s]+)/g, function (m, a, p) { return a + dir + p; });
-            return ST.saveSession(meta.code, sid, md);
+            return { sid: sid, md: md };
           }));
       });
     });
-    Promise.all(jobs).then(function () { return ST.save(meta); }).then(function () { return loadList(meta.code); })
+    // 강의실을 먼저 만들고(담당자 기록) 교안을 저장해요
+    Promise.all(jobs).then(function (mdList) {
+      return ST.save(meta).then(function () { return Promise.all(mdList.map(function (x) { return ST.saveSession(meta.code, x.sid, x.md); })); });
+    }).then(function () { return loadList(meta.code); })
       .then(function () { openClass(meta.code); toast("가져왔어요. 이제 여기서 고친 내용이 강의실에 보여요"); })
       .catch(function (e) { fail(e); btn.disabled = false; btn.textContent = "가져와서 편집"; });
   }
@@ -233,7 +250,23 @@
   $("ed-tabs").addEventListener("click", function (e) { var t = e.target.getAttribute("data-tab"); if (t) { flushSave(); switchTab(t); } });
 
   /* ---------- 기본 정보 ---------- */
+  function ownerName(email) {
+    if (!email) return "없음 (최고관리자만)";
+    if (window.isSuperEmail(email) || email === ME.email && ME.role === "super") return "최고관리자";
+    var a = adminsCache.filter(function (x) { return x.email === email; })[0];
+    return a && a.name ? a.name + " (" + email + ")" : email;
+  }
+  function fillOwner() {
+    var show = ME.role === "super";
+    $("owner-wrap").hidden = !show;
+    if (!show) return;
+    var opts = [{ v: "", t: "없음 — 최고관리자만 고칠 수 있어요" }].concat(adminsCache.map(function (a) { return { v: a.email, t: (a.name ? a.name + " · " : "") + a.email }; }));
+    if (ME.email && !opts.some(function (o) { return o.v === ME.email; })) opts.splice(1, 0, { v: ME.email, t: "최고관리자 (나) · " + ME.email });
+    if (M.owner && !opts.some(function (o) { return o.v === M.owner; })) opts.push({ v: M.owner, t: M.owner + " (관리자 명단에 없음)" });
+    $("f-owner").innerHTML = opts.map(function (o) { return '<option value="' + esc(o.v) + '"' + ((M.owner || "") === o.v ? " selected" : "") + ">" + esc(o.t) + "</option>"; }).join("");
+  }
   function fillInfo() {
+    fillOwner();
     $("f-code").value = M.code; $("f-code").readOnly = true; $("code-change").hidden = false;
     $("f-title").value = M.title || ""; $("f-sub").value = M.subtitle || ""; $("f-survey").value = M.surveyUrl || "";
     $("f-open").checked = M.open !== false; openText();
@@ -246,6 +279,7 @@
     var title = $("f-title").value.trim();
     if (!title) { $("f-title").focus(); return; }
     M.title = title; M.subtitle = $("f-sub").value.trim(); M.surveyUrl = $("f-survey").value.trim(); M.open = $("f-open").checked;
+    if (ME.role === "super") M.owner = $("f-owner").value || null;
     saveMeta("저장했어요");
   });
   $("copy-link").addEventListener("click", function () {
@@ -716,8 +750,9 @@
 
   /* 오른쪽 화면 바꾸기: 강의실 편집 / 사이트 정보 / 공지사항 */
   function showPane(name) {
-    $("site-pane").hidden = name !== "site"; $("notice-pane").hidden = name !== "notice"; $("course-pane").hidden = name !== "course";
-    $("site-btn").classList.toggle("on", name === "site"); $("notice-btn").classList.toggle("on", name === "notice"); $("course-btn").classList.toggle("on", name === "course");
+    ["site", "notice", "course", "admins"].forEach(function (k) {
+      $(k + "-pane").hidden = name !== k; $(k + "-btn").classList.toggle("on", name === k);
+    });
     if (name) { $("ed").hidden = true; $("empty").hidden = true; }
   }
 
@@ -869,5 +904,53 @@
     if (!e.target.closest("#co-import-btn")) return;
     Promise.all(courseStore.samples.map(function (s) { return courseStore.save(s); }))
       .then(function () { toast("가져왔어요"); return loadCourses(); }, fail);
+  });
+
+  /* ---------- 👥 관리자 관리 (최고관리자) ---------- */
+  function loadAdmins() {
+    $("super-list").innerHTML = (window.SUPER_ADMINS || []).map(function (e) {
+      return '<div class="mg-ad"><span class="av s">★</span><div><b>' + esc(e) + "</b><small>최고관리자 · firebase-config.js와 firestore.rules에서 정해요</small></div></div>";
+    }).join("");
+    $("ad-list").innerHTML = '<p class="muted">불러오는 중…</p>';
+    return ST.listAdmins().then(function (l) {
+      adminsCache = l.sort(function (a, b) { return (a.addedAt || 0) - (b.addedAt || 0); });
+      $("ad-count").textContent = l.length + "명";
+      $("ad-list").innerHTML = adminsCache.map(function (a) {
+        var d = a.addedAt ? new Date(a.addedAt) : null;
+        return '<div class="mg-ad"><span class="av">' + esc((a.name || a.email || "?").charAt(0)) + "</span><div><b>" + esc(a.name || a.email) + "</b><small>" + esc(a.email) +
+          (d ? " · " + d.getFullYear() + "." + (d.getMonth() + 1) + "." + d.getDate() + " 추가" : "") + '</small></div><button class="mini" data-rmadmin="' + esc(a.email) + '">삭제</button></div>';
+      }).join("") || '<p class="muted">아직 일반관리자가 없어요.</p>';
+      renderList();
+    }, function (e) {
+      console.error(e);
+      $("ad-list").innerHTML = '<div class="mg-err">관리자 명단을 불러오지 못했어요. Firebase 규칙을 새로 게시했는지 확인해 주세요.</div>';
+    });
+  }
+  $("admins-btn").addEventListener("click", function () {
+    flushSave();
+    M = null; curSid = null; editing = false;
+    showPane("admins"); renderList();
+    loadAdmins();
+  });
+  $("ad-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var email = $("ad-email").value.trim().toLowerCase(), name = $("ad-name").value.trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast("이메일을 확인해 주세요"); return; }
+    if (window.isSuperEmail(email)) { toast("이미 최고관리자예요"); return; }
+    if (adminsCache.some(function (a) { return a.email === email; })) { toast("이미 등록된 관리자예요"); return; }
+    $("ad-save").disabled = true;
+    ST.addAdmin(email, name).then(function () {
+      $("ad-email").value = ""; $("ad-name").value = ""; toast(email + " 을(를) 일반관리자로 추가했어요"); return loadAdmins();
+    }, function (err) {
+      fail(/permission/i.test(String(err && (err.code || err.message))) ? new Error("추가할 권한이 없어요. Firebase 규칙을 새로 게시했는지 확인해 주세요.") : err);
+    }).then(function () { $("ad-save").disabled = false; });
+  });
+  $("ad-list").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-rmadmin]"); if (!b) return;
+    var email = b.getAttribute("data-rmadmin");
+    ask({ title: "이 관리자를 삭제할까요?", text: email + " 은(는) 더 이상 관리자 페이지에 들어올 수 없어요. 이 사람이 만든 강의실은 남아 있고, 최고관리자가 계속 관리할 수 있어요.", ok: "삭제", danger: true }).then(function (y) {
+      if (!y) return;
+      ST.removeAdmin(email).then(function () { toast("삭제했어요"); return loadAdmins(); }, fail);
+    });
   });
 })();

@@ -17,8 +17,14 @@
     function all() { try { return JSON.parse(L("cs:classes")) || {}; } catch (e) { return {}; } }
     function put(m) { L("cs:classes", JSON.stringify(m)); }
     var listeners = [];
-    function teacher() { try { return sessionStorage.getItem("bd:teacher") === "1"; } catch (e) { return false; } }
-    function fire() { var u = { teacher: teacher(), email: teacher() ? "데모 강사" : null }; listeners.forEach(function (cb) { cb(u); }); }
+    function admins() { try { return JSON.parse(L("cs:admins")) || {}; } catch (e) { return {}; } }
+    function ss(k, v) { try { if (v === undefined) return sessionStorage.getItem(k); if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) {} return null; }
+    function me() {
+      var role = ss("bd:role"), email = ss("bd:email");
+      if (role === "manager" && !admins()[email]) role = null; // 삭제된 관리자
+      return { teacher: !!role, role: role || null, email: role ? email : null };
+    }
+    function fire() { var u = me(); listeners.forEach(function (cb) { cb(u); }); }
     return {
       mode: "demo",
       get: function (code) { return Promise.resolve(all()[up(code)] || null); },
@@ -28,7 +34,10 @@
         return Promise.resolve(out);
       },
       getImage: function (code, id) { return Promise.resolve(L("cs:i:" + up(code) + ":" + id)); },
-      list: function () { var a = all(); return Promise.resolve(Object.keys(a).map(function (k) { return a[k]; })); },
+      list: function () {
+        var a = all(), u = me();
+        return Promise.resolve(Object.keys(a).map(function (k) { return a[k]; }).filter(function (c) { return u.role === "super" || (u.role === "manager" && c.owner === u.email); }));
+      },
       save: function (meta) { var a = all(); meta.code = up(meta.code); meta.updatedAt = Date.now(); a[meta.code] = meta; put(a); return Promise.resolve(meta); },
       saveSession: function (code, sid, md) { L("cs:s:" + up(code) + ":" + sid, md); return Promise.resolve(); },
       deleteSession: function (code, sid) { L("cs:s:" + up(code) + ":" + sid, null); return Promise.resolve(); },
@@ -49,13 +58,26 @@
         }); } catch (e) { return Promise.reject(new Error("브라우저 저장 공간이 부족해요")); }
         return Promise.resolve(m);
       },
-      onAuth: function (cb) { listeners.push(cb); cb({ teacher: teacher(), email: teacher() ? "데모 강사" : null }); },
-      login: function (code) {
-        if (code !== window.DEMO_TEACHER_CODE) return Promise.reject(new Error("강사 코드가 맞지 않아요"));
-        try { sessionStorage.setItem("bd:teacher", "1"); } catch (e) {}
+      me: me,
+      onAuth: function (cb) { listeners.push(cb); cb(me()); },
+      /* 데모 로그인: 최고관리자 코드, 또는 등록된 일반관리자 이메일 */
+      login: function (input) {
+        input = String(input || "").trim();
+        var role = null, email = null;
+        if (input === window.DEMO_TEACHER_CODE) { role = "super"; email = (window.SUPER_ADMINS || [])[0] || "super@demo"; }
+        else if (admins()[input.toLowerCase()]) { role = "manager"; email = input.toLowerCase(); }
+        if (!role) return Promise.reject(new Error("최고관리자 코드나 등록된 일반관리자 이메일이 아니에요"));
+        ss("bd:role", role); ss("bd:email", email); ss("bd:teacher", "1");
         fire(); return Promise.resolve();
       },
-      logout: function () { try { sessionStorage.removeItem("bd:teacher"); } catch (e) {} fire(); return Promise.resolve(); }
+      logout: function () { ss("bd:role", null); ss("bd:email", null); ss("bd:teacher", null); fire(); return Promise.resolve(); },
+      listAdmins: function () { var a = admins(); return Promise.resolve(Object.keys(a).map(function (k) { return a[k]; })); },
+      addAdmin: function (email, name) {
+        email = String(email).trim().toLowerCase(); var a = admins();
+        a[email] = { email: email, name: name || "", addedAt: Date.now(), addedBy: me().email };
+        L("cs:admins", JSON.stringify(a)); return Promise.resolve();
+      },
+      removeAdmin: function (email) { var a = admins(); delete a[String(email).toLowerCase()]; L("cs:admins", JSON.stringify(a)); return Promise.resolve(); }
     };
   }
 
@@ -64,7 +86,7 @@
     var A = fb.A, F = fb.F, db = fb.db;
     function cdoc(code) { return F.doc(db, "classes", up(code)); }
     function sub(code, name) { return F.collection(db, "classes", up(code), name); }
-    function userInfo(u) { return { teacher: !!u && window.isTeacherEmail(u.email), email: u ? u.email : null }; }
+    var cur = { teacher: false, role: null, email: null };
     function clearSub(code, name) {
       return F.getDocs(sub(code, name)).then(function (snap) {
         return Promise.all(snap.docs.map(function (d) { return F.deleteDoc(d.ref); }));
@@ -82,8 +104,11 @@
       getImage: function (code, id) {
         return F.getDoc(F.doc(db, "classes", up(code), "images", id)).then(function (d) { return d.exists() ? d.data().data : null; });
       },
+      /* 최고관리자는 모든 강의실, 일반관리자는 자기 강의실(owner)만 */
       list: function () {
-        return F.getDocs(F.collection(db, "classes")).then(function (snap) { return snap.docs.map(function (d) { return d.data(); }); });
+        var col = F.collection(db, "classes");
+        var q = cur.role === "super" ? col : F.query(col, F.where("owner", "==", cur.email || "-"));
+        return F.getDocs(q).then(function (snap) { return snap.docs.map(function (d) { return d.data(); }); });
       },
       save: function (meta) {
         meta.code = up(meta.code); meta.updatedAt = Date.now();
@@ -113,9 +138,26 @@
           }).then(function () { return m; });
         });
       },
-      onAuth: function (cb) { cb(userInfo(fb.auth.currentUser)); A.onAuthStateChanged(fb.auth, function (u) { cb(userInfo(u)); }); },
+      me: function () { return cur; },
+      onAuth: function (cb) {
+        A.onAuthStateChanged(fb.auth, function (u) {
+          window.adminRole(fb, u).then(function (role) {
+            cur = { teacher: !!role, role: role, email: u && u.email ? String(u.email).toLowerCase() : null };
+            cb(cur);
+          });
+        });
+      },
       login: function () { return A.signInWithPopup(fb.auth, new A.GoogleAuthProvider()); },
-      logout: function () { return A.signOut(fb.auth); }
+      logout: function () { return A.signOut(fb.auth); },
+      /* 일반관리자 목록 (최고관리자만) */
+      listAdmins: function () {
+        return F.getDocs(F.collection(db, "admins")).then(function (snap) { return snap.docs.map(function (d) { var x = d.data(); x.email = d.id; return x; }); });
+      },
+      addAdmin: function (email, name) {
+        email = String(email).trim().toLowerCase();
+        return F.setDoc(F.doc(db, "admins", email), { email: email, name: name || "", addedAt: Date.now(), addedBy: cur.email });
+      },
+      removeAdmin: function (email) { return F.deleteDoc(F.doc(db, "admins", String(email).toLowerCase())); }
     };
   }
 

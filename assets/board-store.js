@@ -119,14 +119,18 @@
           return F.deleteDoc(F.doc(db, "boards", boardId, "posts", pid, "comments", cid))
             .then(function () { return F.updateDoc(pref(pid), { commentCount: F.increment(-1) }); });
         },
-        teacherLogin: function () { return A.signInWithPopup(auth, new A.GoogleAuthProvider()); },
+        teacherLogin: function () { return A.signInWithPopup(auth, new A.GoogleAuthProvider()).then(function (r) { return setU(r && r.user); }); },
         logout: function () { return A.signOut(auth); }
       };
 
-      function setU(u) { if (!u) return; user.uid = u.uid; user.email = u.email || null; user.teacher = isTeacherEmail(u.email); }
-      setU(auth.currentUser);
-      A.onAuthStateChanged(auth, function (u) { setU(u); if (u) userL.forEach(function (cb) { cb(user); }); });
-      return api;
+      /* 관리자(최고·일반)면 보드에서 '강사'로 표시되고 고정·삭제할 수 있어요 */
+      function setU(u) {
+        if (!u) return Promise.resolve();
+        user.uid = u.uid; user.email = u.email || null;
+        return window.adminRole(fb, u).then(function (role) { user.teacher = !!role; user.role = role; });
+      }
+      A.onAuthStateChanged(auth, function (u) { if (u) setU(u).then(function () { userL.forEach(function (cb) { cb(user); }); }); });
+      return setU(auth.currentUser).then(function () { return api; });
     });
   }
 

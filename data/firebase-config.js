@@ -30,8 +30,11 @@ window.FIREBASE_CONFIG = {
 };
 */
 
-/* 강사로 인정할 Google 계정 (firestore.rules 에도 똑같이 적어야 합니다) */
-window.TEACHER_EMAILS = ["hmjung8964@gmail.com"];
+/* 최고관리자 Google 계정 (firestore.rules 의 superEmails() 에도 똑같이 적어야 합니다)
+   - 최고관리자: 사이트 정보, 공지사항, 강의 안내, 관리자 관리, 모든 강의실
+   - 일반관리자: 관리자 페이지 → 👥 관리자 관리에서 최고관리자가 추가해요 (자기 강의실만 관리) */
+window.SUPER_ADMINS = ["hmjung8964@gmail.com"];
+window.TEACHER_EMAILS = window.SUPER_ADMINS; // 예전 이름 호환
 
-/* 데모 모드에서만 쓰는 강사 코드 (Firebase 연결 후에는 Google 로그인으로 대체) */
+/* 데모 모드에서만 쓰는 최고관리자 코드 (Firebase 연결 후에는 Google 로그인으로 대체) */
 window.DEMO_TEACHER_CODE = "teacher";

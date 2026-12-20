@@ -77,6 +77,17 @@ body.mg-wide .mg-lessons{grid-template-columns:minmax(0,1fr)!important}
 .mg-co .acts .mini{border:1px solid var(--line);background:#fff;font-size:12.5px;padding:5px 9px}
 .mg-co .acts .mini.del{color:var(--bad)}
 @container ed (max-width:640px){.mg-co{flex-wrap:wrap}.mg-co .acts{max-width:none;justify-content:flex-start}}
+.mg-roles{margin:0;padding-left:18px;font-size:14px;color:var(--ink-2);line-height:1.8}
+.mg-roles b{color:var(--ink);margin-right:6px}
+.mg-ad{display:flex;gap:12px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+.mg-ad .av{width:36px;height:36px;border-radius:50%;background:var(--primary-soft);color:var(--primary);display:grid;place-items:center;font-weight:800;flex:none}
+.mg-ad .av.s{background:var(--ink);color:#fff}
+.mg-ad div{flex:1;min-width:0}
+.mg-ad b{display:block;word-break:break-all}
+.mg-ad small{color:var(--ink-3);font-size:12.5px}
+.mg-ad .mini{border:1px solid var(--line);background:#fff;font-size:12.5px;padding:5px 9px;color:var(--bad)}
+.mg-item-main .owner{color:var(--ink-3);font-weight:500}
+body.role-manager .super-only{display:none!important}
 .mg-side-btns .btn.on{background:#fff;border-color:var(--primary-2);color:var(--primary)}
 .mg-nt-form{margin-bottom:16px}
 .mg-nt-list{display:grid;gap:8px}
