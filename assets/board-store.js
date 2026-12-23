@@ -12,9 +12,6 @@
     } catch (e) { return "u-temp"; }
   }
   function nameLocal() { try { return localStorage.getItem("cr:name") || "익명"; } catch (e) { return "익명"; } }
-  function isTeacherEmail(email) {
-    return !!email && (window.TEACHER_EMAILS || []).map(function (x) { return String(x).toLowerCase(); }).indexOf(String(email).toLowerCase()) > -1;
-  }
 
   /* ---------------- 데모(로컬) 저장소 ---------------- */
   function demoStore(boardId, seed) {

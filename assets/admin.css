@@ -86,6 +86,16 @@ body.mg-wide .mg-lessons{grid-template-columns:minmax(0,1fr)!important}
 .mg-ad b{display:block;word-break:break-all}
 .mg-ad small{color:var(--ink-3);font-size:12.5px}
 .mg-ad .mini{border:1px solid var(--line);background:#fff;font-size:12.5px;padding:5px 9px;color:var(--bad)}
+.mg-uid{font-size:13px;color:var(--ink-3);background:#f6f3ec;border-radius:10px;padding:8px 12px;margin:0 0 6px;word-break:break-all}
+.mg-uid code{display:block;font-size:13px;color:var(--ink);background:none;padding:2px 0 0}
+#apply label{display:block;font-weight:700;font-size:15px;margin:16px 0 6px}
+#apply input{width:100%;font:inherit;font-size:18px;padding:14px 16px;border:2px solid var(--line);border-radius:12px;background:#fcfbf8}
+#apply .btn{width:100%;justify-content:center;margin-top:16px;padding:14px}
+.mg-pending{margin-top:16px;background:#e7f5ee;color:#135c3c;border-radius:12px;padding:14px 16px;font-size:15px;line-height:1.6}
+.mg-weak{background:var(--accent-soft);color:#6b5530;border-radius:12px;padding:10px 14px;font-size:14px;line-height:1.6}
+.mg-ad .mini.ok{color:#fff;background:var(--ok);border-color:var(--ok);margin-right:4px}
+.mg-ad.req{border-color:#f1dcb4;background:#fffaf0}
+.mg-ad.old{opacity:.85;border-style:dashed}
 .mg-item-main .owner{color:var(--ink-3);font-weight:500}
 body.role-manager .super-only{display:none!important}
 .mg-side-btns .btn.on{background:#fff;border-color:var(--primary-2);color:var(--primary)}

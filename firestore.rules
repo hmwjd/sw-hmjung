@@ -3,10 +3,10 @@ rules_version = '2';
 // 배움터 보안 규칙
 // Firebase 콘솔 → Firestore Database → 규칙(Rules) 탭에 이 내용을 통째로 붙여 넣고 [게시]하세요.
 //
-// 역할
-// - 최고관리자: 아래 superEmails() 의 Google 계정 (data/firebase-config.js 의 SUPER_ADMINS 와 같게)
+// 역할 (이메일 대신 Firebase 사용자 UID로 구분해요)
+// - 최고관리자: 아래 superUids() 의 UID (data/firebase-config.js 의 SUPER_ADMIN_UIDS 와 같게)
 //               사이트 정보 · 공지사항 · 강의 안내 · 관리자 관리 · 모든 강의실
-// - 일반관리자: admins/{이메일} 문서가 있는 Google 계정 (최고관리자가 관리자 페이지에서 추가)
+// - 일반관리자: admins/{UID} 문서가 있는 Google 계정 (관리자 신청 → 최고관리자 승인)
 //               자기가 만든 강의실(owner)만 추가·변경·삭제
 // - 수강생:     익명 로그인. 강의실 보기(입장코드를 알아야 함), 소통 보드 글쓰기
 
@@ -14,12 +14,11 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     function signedIn() { return request.auth != null; }
-    function email() { return request.auth.token.get('email', '').lower(); }
-    function superEmails() { return ['hmjung8964@gmail.com']; }
-    function isSuper() { return signedIn() && email() in superEmails(); }
-    function isManager() {
-      return signedIn() && email() != '' && exists(/databases/$(database)/documents/admins/$(email()));
-    }
+    function myUid() { return request.auth.uid; }
+    function isGoogle() { return signedIn() && request.auth.token.firebase.sign_in_provider == 'google.com'; }
+    function superUids() { return ['4pMEeRMuaCONSSW84MuRWZC81k23']; }
+    function isSuper() { return signedIn() && myUid() in superUids(); }
+    function isManager() { return signedIn() && exists(/databases/$(database)/documents/admins/$(myUid())); }
     function isAdmin() { return isSuper() || isManager(); }
     function onlyChanged(keys) {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
@@ -29,16 +28,32 @@ service cloud.firestore {
         && d.title is string && d.title.size() <= 100
         && d.name is string && d.name.size() > 0 && d.name.size() <= 30;
     }
+    // 입장코드: 영문 대문자·숫자·- 로 6~20자, 영문과 숫자가 모두 들어가야 해요
+    function strongCode(code) {
+      return code.size() >= 6 && code.size() <= 20 && code.matches('^[A-Z0-9-]+$')
+        && code.matches('.*[A-Z].*') && code.matches('.*[0-9].*');
+    }
     // 이 강의실을 고칠 수 있는가 (최고관리자, 또는 담당 일반관리자)
     function canEditClass(code) {
       return isSuper() || (isManager()
-        && get(/databases/$(database)/documents/classes/$(code)).data.get('owner', '') == email());
+        && get(/databases/$(database)/documents/classes/$(code)).data.get('owner', '') == myUid());
     }
 
     // 관리자 명단 - 최고관리자만 보고 고쳐요 (본인 문서는 본인도 읽을 수 있어요)
-    match /admins/{adminEmail} {
-      allow get: if isSuper() || (signedIn() && adminEmail == email());
+    match /admins/{adminUid} {
+      allow get: if isSuper() || (signedIn() && adminUid == myUid());
       allow list, write: if isSuper();
+    }
+
+    // 관리자 신청 - Google 로그인한 사람이 자기 신청서만 써요. 최고관리자가 보고 승인·거절
+    match /adminRequests/{reqUid} {
+      allow get: if isSuper() || (signedIn() && reqUid == myUid());
+      allow list, delete: if isSuper();
+      allow create, update: if isGoogle() && reqUid == myUid() && !isAdmin()
+        && request.resource.data.keys().hasOnly(['name', 'email', 'requestedAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40
+        && request.resource.data.email == request.auth.token.get('email', '').lower();
     }
 
     // 사이트 정보 · 공지사항 · 강의 안내 - 누구나 읽고, 최고관리자만 고쳐요
@@ -58,11 +73,12 @@ service cloud.firestore {
     // 강의실 - 입장코드를 아는 사람만 열 수 있어요
     match /classes/{code} {
       allow get: if signedIn();
-      allow list: if isSuper() || (isManager() && resource.data.owner == email());
-      allow create: if isSuper() || (isManager() && request.resource.data.owner == email());
+      allow list: if isSuper() || (isManager() && resource.data.owner == myUid());
+      allow create: if strongCode(code)
+        && (isSuper() || (isManager() && request.resource.data.owner == myUid()));
       allow update: if isSuper()
-        || (isManager() && resource.data.get('owner', '') == email() && request.resource.data.owner == email());
-      allow delete: if isSuper() || (isManager() && resource.data.get('owner', '') == email());
+        || (isManager() && resource.data.get('owner', '') == myUid() && request.resource.data.owner == myUid());
+      allow delete: if isSuper() || (isManager() && resource.data.get('owner', '') == myUid());
 
       match /sessions/{sessionId} {
         allow read: if signedIn();
@@ -80,28 +96,28 @@ service cloud.firestore {
     match /boards/{boardId}/posts/{postId} {
       allow read: if signedIn();
       allow create: if signedIn()
-        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.uid == myUid()
         && request.resource.data.teacher == isAdmin()
         && request.resource.data.pinned == false
         && request.resource.data.commentCount == 0
         && request.resource.data.column is int
         && validText(request.resource.data);
       allow update: if isAdmin()
-        || (signedIn() && resource.data.uid == request.auth.uid
+        || (signedIn() && resource.data.uid == myUid()
             && onlyChanged(['title', 'body', 'edited']) && validText(request.resource.data))
         || (signedIn() && onlyChanged(['reactions']))
         || (signedIn() && onlyChanged(['commentCount'])
             && request.resource.data.commentCount - resource.data.commentCount in [1, -1]);
-      allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow delete: if isAdmin() || (signedIn() && resource.data.uid == myUid());
 
       match /comments/{commentId} {
         allow read: if signedIn();
         allow create: if signedIn()
-          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.uid == myUid()
           && request.resource.data.teacher == isAdmin()
           && request.resource.data.body is string
           && request.resource.data.body.size() > 0 && request.resource.data.body.size() <= 500;
-        allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+        allow delete: if isAdmin() || (signedIn() && resource.data.uid == myUid());
       }
     }
   }

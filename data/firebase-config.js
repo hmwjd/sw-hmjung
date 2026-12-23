@@ -30,11 +30,17 @@ window.FIREBASE_CONFIG = {
 };
 */
 
-/* 최고관리자 Google 계정 (firestore.rules 의 superEmails() 에도 똑같이 적어야 합니다)
+/* 최고관리자 Firebase 사용자 UID (이메일 대신 UID를 써서 공개 저장소에 이메일이 드러나지 않아요)
+   - firestore.rules 의 superUids() 에도 똑같이 적어야 합니다
+   - UID 찾기: Firebase 콘솔 → Authentication → 사용자 → '사용자 UID'
+     (관리자 페이지에 로그인했을 때 화면 위쪽에도 표시돼요)
    - 최고관리자: 사이트 정보, 공지사항, 강의 안내, 관리자 관리, 모든 강의실
-   - 일반관리자: 관리자 페이지 → 👥 관리자 관리에서 최고관리자가 추가해요 (자기 강의실만 관리) */
-window.SUPER_ADMINS = ["hmjung8964@gmail.com"];
-window.TEACHER_EMAILS = window.SUPER_ADMINS; // 예전 이름 호환
+   - 일반관리자: 관리자 페이지에서 '관리자 신청' → 최고관리자가 👥 관리자 관리에서 승인 (자기 강의실만 관리) */
+window.SUPER_ADMIN_UIDS = ["4pMEeRMuaCONSSW84MuRWZC81k23"];
+
+/* Firebase App Check (봇 차단) - reCAPTCHA v3 '사이트 키'
+   README.md 의 'App Check 켜기' 순서대로 키를 만든 뒤 null 자리에 "따옴표 안에" 넣으세요. */
+window.APP_CHECK_SITE_KEY = null;
 
 /* 데모 모드에서만 쓰는 최고관리자 코드 (Firebase 연결 후에는 Google 로그인으로 대체) */
 window.DEMO_TEACHER_CODE = "teacher";

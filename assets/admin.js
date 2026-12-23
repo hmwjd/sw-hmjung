@@ -4,7 +4,9 @@
   var up = window.classStoreUp, nid = window.classStoreId;
   var ME = { role: null, email: null }, adminsCache = [];
   var ST, M = null, mds = {}, curSid = null, imgCache = {}, listCache = [];
-  var CODE_RE = /^[A-Z0-9-]{4,20}$/;
+  /* 입장코드: 영문과 숫자를 모두 섞어 6~20자 (- 사용 가능) */
+  var CODE_RE = /^[A-Z0-9-]{6,20}$/;
+  function strongCode(c) { c = up(c); return CODE_RE.test(c) && /[A-Z]/.test(c) && /[0-9]/.test(c); }
   var COLORS = ["#3d2c6e", "#24477a", "#1f6b5a", "#8a3b2e", "#2d3a4a", "#6b4e16"];
 
   function toast(msg) { var t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(function () { t.classList.remove("show"); }, 2200); }
@@ -37,8 +39,8 @@
     });
   }
   function askCode(title, text) {
-    return ask({ title: title, text: text, input: true, code: true, placeholder: "예: HWP2027", ok: "다음",
-      validate: function (v) { return CODE_RE.test(up(v)) ? "" : "영문·숫자·- 로 4~20자를 적어 주세요."; } })
+    return ask({ title: title, text: text, input: true, code: true, placeholder: "예: HWP27A (영문+숫자 6자 이상)", ok: "다음",
+      validate: function (v) { return strongCode(v) ? "" : "영문과 숫자를 섞어 6~20자로 적어 주세요. (예: HWP27A, EXCEL-2027)"; } })
       .then(function (v) {
         if (!v) return null;
         v = up(v);
@@ -56,13 +58,14 @@
     $("mode").className = "mg-mode" + (demo ? " demo" : "");
     $("mode").innerHTML = "<i></i>" + (demo ? "데모 모드 (이 브라우저에만 저장)" : "Firebase 연결됨");
     $("login-desc").innerHTML = demo
-      ? "아직 Firebase가 연결되지 않아 <b>데모 모드</b>예요. 저장한 내용은 이 브라우저에서만 보여요.<br>최고관리자는 <code>DEMO_TEACHER_CODE</code>(기본 <code>teacher</code>), 일반관리자는 등록된 이메일을 적어요."
+      ? "아직 Firebase가 연결되지 않아 <b>데모 모드</b>예요. 저장한 내용은 이 브라우저에서만 보여요.<br>최고관리자는 <code>DEMO_TEACHER_CODE</code>(기본 <code>teacher</code>), 일반관리자는 이메일을 적어요(처음이면 신청 화면이 나와요)."
       : "관리자로 등록된 Google 계정으로 로그인해 주세요.";
     $("login-demo").hidden = !demo;
     $("login-btn").textContent = demo ? "로그인" : "Google 계정으로 로그인";
     ST.onAuth(function (u) {
       ME = u;
-      $("who").textContent = u.teacher ? u.email || "" : "";
+      $("who").textContent = u.teacher ? (u.role === "super" ? "" : (u.name ? u.name + " · " : "")) + "UID " + String(u.uid || "").slice(0, 6) + "…" : "";
+      $("who").title = u.uid ? "내 사용자 UID: " + u.uid : "";
       $("logout").hidden = !u.teacher;
       $("role-badge").textContent = u.role === "super" ? "최고관리자" : u.role === "manager" ? "일반관리자" : "관리자";
       document.body.classList.toggle("role-manager", u.role === "manager");
@@ -70,13 +73,27 @@
       else {
         mainShown = false;
         $("main").hidden = true; $("login").hidden = false;
-        if (u.email) $("l-err").textContent = u.email + " 계정은 관리자로 등록되어 있지 않아요. 최고관리자에게 👥 관리자 관리에서 추가해 달라고 요청해 주세요.";
+        var signed = !!u.uid;
+        $("login-form").hidden = signed; $("apply").hidden = !signed;
+        if (signed) {
+          $("apply-uid").textContent = u.uid;
+          $("apply-name").value = $("apply-name").value || u.name || "";
+          ST.myRequest().then(function (r) { $("apply-form").hidden = !!r; $("apply-wait").hidden = !r; });
+        }
       }
     });
   }).catch(function (e) {
     fail(e); $("login").hidden = false; $("l-err").textContent = "Firebase에 연결하지 못했어요. firebase-config.js 설정을 확인해 주세요.";
   });
 
+  $("apply").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var name = $("apply-name").value.trim(); if (!name) return;
+    $("apply-btn").disabled = true;
+    ST.requestAccess(name).then(function () { $("apply-form").hidden = true; $("apply-wait").hidden = false; },
+      function (err) { fail(err); }).then(function () { $("apply-btn").disabled = false; });
+  });
+  $("apply-logout").addEventListener("click", function () { ST.logout(); });
   $("login-form").addEventListener("submit", function (e) {
     e.preventDefault(); $("l-err").textContent = "";
     ST.login($("l-code").value).catch(function (err) { $("l-err").textContent = err.message || "로그인하지 못했어요"; });
@@ -89,7 +106,7 @@
     if (mainShown) return;
     mainShown = true;
     M = null; $("ed").hidden = true; $("empty").hidden = false; showPane(null);
-    if (ME.role === "super") ST.listAdmins().then(function (l) { adminsCache = l; renderList(); }, function () {});
+    if (ME.role === "super") { ST.listAdmins().then(function (l) { adminsCache = l; renderList(); }, function () {}); checkRequests(); }
     loadList();
   }
 
@@ -124,7 +141,7 @@
       (shown.map(function (c) {
         return '<div class="mg-item' + (c.code === sel ? " on" : "") + '">' +
           '<button class="mg-item-main" data-open="' + esc(c.code) + '" title="열어서 수정"><b>' + esc(c.title || "(제목 없음)") + "</b>" +
-          '<small><span class="code">' + esc(c.code) + "</span>" + (c.open === false ? '<span class="off">입장 닫힘</span>' : '<span class="on-t">입장 가능</span>') + "</small>" +
+          '<small><span class="code">' + esc(c.code) + "</span>" + (strongCode(c.code) ? "" : '<span class="off" title="영문+숫자 6자 이상으로 바꾸기를 권해요">⚠️ 약한 코드</span>') + (c.open === false ? '<span class="off">입장 닫힘</span>' : '<span class="on-t">입장 가능</span>') + "</small>" +
           (ME.role === "super" ? '<small><span class="owner">담당 ' + esc(ownerName(c.owner)) + "</span></small>" : "") + "</button>" +
           '<div class="mg-item-act"><button class="mini" data-open="' + esc(c.code) + '">✏️ 수정</button><button class="mini del" data-del="' + esc(c.code) + '">🗑 삭제</button></div></div>';
       }).join("") || (listErr ? "" : '<p class="muted" style="font-size:14px;margin:4px">' + (q ? "찾는 강의실이 없어요." : "아직 없어요. ＋ 새 강의실을 눌러 만들어 보세요.") + "</p>"));
@@ -167,7 +184,7 @@
       if (!title) return;
       var sid = nid();
       var meta = {
-        code: code, title: title, subtitle: "", surveyUrl: "", open: true, owner: ME.email,
+        code: code, title: title, subtitle: "", surveyUrl: "", open: true, owner: ME.uid,
         board: { id: code.toLowerCase(), title: title + " 소통 보드", color: COLORS[0], columns: ["공지사항", "질문게시판", "작품 자랑", "정보 공유"] },
         days: [{ title: "1회차", sessions: [{ id: sid, title: "1차시 · " + title + " 시작하기" }] }]
       };
@@ -190,7 +207,7 @@
     });
   }
   function doImport(c, btn) {
-    var meta = { code: up(c.code), title: c.title, subtitle: c.subtitle || "", surveyUrl: c.surveyUrl || "", open: true, owner: ME.email, board: c.board ? JSON.parse(JSON.stringify(c.board)) : null, days: [] };
+    var meta = { code: up(c.code), title: c.title, subtitle: c.subtitle || "", surveyUrl: c.surveyUrl || "", open: true, owner: ME.uid, board: c.board ? JSON.parse(JSON.stringify(c.board)) : null, days: [] };
     var jobs = [];
     (c.days || []).forEach(function (d) {
       var day = { title: d.title, sessions: [] };
@@ -250,23 +267,27 @@
   $("ed-tabs").addEventListener("click", function (e) { var t = e.target.getAttribute("data-tab"); if (t) { flushSave(); switchTab(t); } });
 
   /* ---------- 기본 정보 ---------- */
-  function ownerName(email) {
-    if (!email) return "없음 (최고관리자만)";
-    if (window.isSuperEmail(email) || email === ME.email && ME.role === "super") return "최고관리자";
-    var a = adminsCache.filter(function (x) { return x.email === email; })[0];
-    return a && a.name ? a.name + " (" + email + ")" : email;
+  function ownerName(uid) {
+    if (!uid) return "없음 (최고관리자만)";
+    if (window.isSuperUid(uid) || uid === "demo-super" || (uid === ME.uid && ME.role === "super")) return "최고관리자";
+    var a = adminsCache.filter(function (x) { return x.uid === uid; })[0];
+    if (a) return a.name || "일반관리자";
+    if (String(uid).indexOf("@") > -1) return "예전 방식 등록 — 다시 지정 필요";
+    return "알 수 없음 (UID " + String(uid).slice(0, 6) + "…)";
   }
   function fillOwner() {
     var show = ME.role === "super";
     $("owner-wrap").hidden = !show;
     if (!show) return;
-    var opts = [{ v: "", t: "없음 — 최고관리자만 고칠 수 있어요" }].concat(adminsCache.map(function (a) { return { v: a.email, t: (a.name ? a.name + " · " : "") + a.email }; }));
-    if (ME.email && !opts.some(function (o) { return o.v === ME.email; })) opts.splice(1, 0, { v: ME.email, t: "최고관리자 (나) · " + ME.email });
-    if (M.owner && !opts.some(function (o) { return o.v === M.owner; })) opts.push({ v: M.owner, t: M.owner + " (관리자 명단에 없음)" });
+    var opts = [{ v: "", t: "없음 — 최고관리자만 고칠 수 있어요" }];
+    if (ME.uid) opts.push({ v: ME.uid, t: "최고관리자 (나)" });
+    adminsCache.filter(function (a) { return String(a.uid).indexOf("@") < 0; }).forEach(function (a) { opts.push({ v: a.uid, t: (a.name || "일반관리자") + (a.email ? " · " + a.email : "") }); });
+    if (M.owner && !opts.some(function (o) { return o.v === M.owner; })) opts.push({ v: M.owner, t: ownerName(M.owner) });
     $("f-owner").innerHTML = opts.map(function (o) { return '<option value="' + esc(o.v) + '"' + ((M.owner || "") === o.v ? " selected" : "") + ">" + esc(o.t) + "</option>"; }).join("");
   }
   function fillInfo() {
     fillOwner();
+    $("weak-code").hidden = strongCode(M.code);
     $("f-code").value = M.code; $("f-code").readOnly = true; $("code-change").hidden = false;
     $("f-title").value = M.title || ""; $("f-sub").value = M.subtitle || ""; $("f-survey").value = M.surveyUrl || "";
     $("f-open").checked = M.open !== false; openText();
@@ -907,22 +928,34 @@
   });
 
   /* ---------- 👥 관리자 관리 (최고관리자) ---------- */
+  var requestsCache = [];
+  function fmtDate(t) { if (!t) return ""; var d = new Date(t); return d.getFullYear() + "." + (d.getMonth() + 1) + "." + d.getDate(); }
   function loadAdmins() {
-    $("super-list").innerHTML = (window.SUPER_ADMINS || []).map(function (e) {
-      return '<div class="mg-ad"><span class="av s">★</span><div><b>' + esc(e) + "</b><small>최고관리자 · firebase-config.js와 firestore.rules에서 정해요</small></div></div>";
-    }).join("");
-    $("ad-list").innerHTML = '<p class="muted">불러오는 중…</p>';
-    return ST.listAdmins().then(function (l) {
-      adminsCache = l.sort(function (a, b) { return (a.addedAt || 0) - (b.addedAt || 0); });
-      $("ad-count").textContent = l.length + "명";
+    $("admin-url").textContent = location.href.split("#")[0].split("?")[0];
+    $("super-list").innerHTML = '<div class="mg-ad"><span class="av s">★</span><div><b>최고관리자' + (ME.role === "super" ? " (나)" : "") + "</b><small>UID " +
+      esc((window.SUPER_ADMIN_UIDS || []).join(", ") || ME.uid || "") + " · firebase-config.js와 firestore.rules에서 정해요</small></div></div>";
+    $("rq-list").innerHTML = $("ad-list").innerHTML = '<p class="muted">불러오는 중…</p>';
+    return Promise.all([ST.listRequests(), ST.listAdmins()]).then(function (r) {
+      requestsCache = r[0].sort(function (a, b) { return (a.requestedAt || 0) - (b.requestedAt || 0); });
+      adminsCache = r[1].sort(function (a, b) { return (a.addedAt || 0) - (b.addedAt || 0); });
+      $("rq-count").textContent = requestsCache.length ? requestsCache.length + "명" : "";
+      $("rq-list").innerHTML = requestsCache.map(function (q) {
+        return '<div class="mg-ad req"><span class="av">' + esc((q.name || "?").charAt(0)) + "</span><div><b>" + esc(q.name || "(이름 없음)") + "</b><small>" +
+          esc(q.email || "") + " · " + fmtDate(q.requestedAt) + " 신청 · UID " + esc(String(q.uid).slice(0, 8)) + "…</small></div>" +
+          '<button class="mini ok" data-approve="' + esc(q.uid) + '">승인</button><button class="mini" data-decline="' + esc(q.uid) + '">거절</button></div>';
+      }).join("") || '<p class="muted">승인을 기다리는 신청이 없어요.</p>';
+      $("ad-count").textContent = adminsCache.length + "명";
       $("ad-list").innerHTML = adminsCache.map(function (a) {
-        var d = a.addedAt ? new Date(a.addedAt) : null;
-        return '<div class="mg-ad"><span class="av">' + esc((a.name || a.email || "?").charAt(0)) + "</span><div><b>" + esc(a.name || a.email) + "</b><small>" + esc(a.email) +
-          (d ? " · " + d.getFullYear() + "." + (d.getMonth() + 1) + "." + d.getDate() + " 추가" : "") + '</small></div><button class="mini" data-rmadmin="' + esc(a.email) + '">삭제</button></div>';
+        var old = String(a.uid).indexOf("@") > -1;
+        return '<div class="mg-ad' + (old ? " old" : "") + '"><span class="av">' + esc((a.name || "?").charAt(0)) + "</span><div><b>" + esc(a.name || "(이름 없음)") + "</b><small>" +
+          (old ? "예전 방식(이메일)으로 등록됨 — 이 사람이 관리자 페이지에서 다시 신청하면 승인할 때 강의실까지 자동으로 옮겨져요"
+               : esc(a.email || "") + (a.addedAt ? " · " + fmtDate(a.addedAt) + " 승인" : "") + " · UID " + esc(String(a.uid).slice(0, 8)) + "…") +
+          '</small></div><button class="mini del" data-rmadmin="' + esc(a.uid) + '">삭제</button></div>';
       }).join("") || '<p class="muted">아직 일반관리자가 없어요.</p>';
       renderList();
     }, function (e) {
       console.error(e);
+      $("rq-list").innerHTML = "";
       $("ad-list").innerHTML = '<div class="mg-err">관리자 명단을 불러오지 못했어요. Firebase 규칙을 새로 게시했는지 확인해 주세요.</div>';
     });
   }
@@ -932,25 +965,37 @@
     showPane("admins"); renderList();
     loadAdmins();
   });
-  $("ad-form").addEventListener("submit", function (e) {
-    e.preventDefault();
-    var email = $("ad-email").value.trim().toLowerCase(), name = $("ad-name").value.trim();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast("이메일을 확인해 주세요"); return; }
-    if (window.isSuperEmail(email)) { toast("이미 최고관리자예요"); return; }
-    if (adminsCache.some(function (a) { return a.email === email; })) { toast("이미 등록된 관리자예요"); return; }
-    $("ad-save").disabled = true;
-    ST.addAdmin(email, name).then(function () {
-      $("ad-email").value = ""; $("ad-name").value = ""; toast(email + " 을(를) 일반관리자로 추가했어요"); return loadAdmins();
-    }, function (err) {
-      fail(/permission/i.test(String(err && (err.code || err.message))) ? new Error("추가할 권한이 없어요. Firebase 규칙을 새로 게시했는지 확인해 주세요.") : err);
-    }).then(function () { $("ad-save").disabled = false; });
+  $("rq-list").addEventListener("click", function (e) {
+    var ap = e.target.closest("[data-approve]"), de = e.target.closest("[data-decline]");
+    var uid = (ap || de) && (ap || de).getAttribute(ap ? "data-approve" : "data-decline"); if (!uid) return;
+    var q = requestsCache.filter(function (x) { return x.uid === uid; })[0]; if (!q) return;
+    if (ap) {
+      ap.disabled = true;
+      ST.approveRequest(q).then(function (moved) {
+        toast((q.name || "신청자") + " 님을 일반관리자로 승인했어요" + (moved ? " · 예전 강의실 " + moved + "개를 옮겼어요" : ""));
+        return loadAdmins();
+      }, function (err) { ap.disabled = false; fail(err); });
+    } else {
+      ask({ title: "신청을 거절할까요?", text: (q.name || "") + " 님의 관리자 신청을 지워요. 다시 신청할 수 있어요.", ok: "거절", danger: true }).then(function (y) {
+        if (y) ST.declineRequest(uid).then(function () { toast("거절했어요"); return loadAdmins(); }, fail);
+      });
+    }
   });
   $("ad-list").addEventListener("click", function (e) {
     var b = e.target.closest("[data-rmadmin]"); if (!b) return;
-    var email = b.getAttribute("data-rmadmin");
-    ask({ title: "이 관리자를 삭제할까요?", text: email + " 은(는) 더 이상 관리자 페이지에 들어올 수 없어요. 이 사람이 만든 강의실은 남아 있고, 최고관리자가 계속 관리할 수 있어요.", ok: "삭제", danger: true }).then(function (y) {
+    var uid = b.getAttribute("data-rmadmin"), a = adminsCache.filter(function (x) { return x.uid === uid; })[0] || {};
+    ask({ title: "이 관리자를 삭제할까요?", text: (a.name || "이 관리자") + " 님은 더 이상 관리자 페이지에 들어올 수 없어요. 맡았던 강의실은 남아 있고, 최고관리자가 계속 관리할 수 있어요.", ok: "삭제", danger: true }).then(function (y) {
       if (!y) return;
-      ST.removeAdmin(email).then(function () { toast("삭제했어요"); return loadAdmins(); }, fail);
+      ST.removeAdmin(uid).then(function () { toast("삭제했어요"); return loadAdmins(); }, fail);
     });
   });
+  /* 최고관리자는 승인 대기 신청이 있으면 알려 줘요 */
+  function checkRequests() {
+    if (ME.role !== "super") return;
+    ST.listRequests().then(function (l) {
+      var b = $("admins-btn");
+      b.textContent = "👥 관리자 관리" + (l.length ? " (" + l.length + ")" : "");
+      if (l.length) toast("관리자 신청 " + l.length + "건이 승인을 기다려요");
+    }, function () {});
+  }
 })();

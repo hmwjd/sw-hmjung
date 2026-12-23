@@ -18,11 +18,14 @@
     function put(m) { L("cs:classes", JSON.stringify(m)); }
     var listeners = [];
     function admins() { try { return JSON.parse(L("cs:admins")) || {}; } catch (e) { return {}; } }
+    function requests() { try { return JSON.parse(L("cs:requests")) || {}; } catch (e) { return {}; } }
     function ss(k, v) { try { if (v === undefined) return sessionStorage.getItem(k); if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) {} return null; }
+    /* 데모에서는 이메일을 UID 대신 써요 */
     function me() {
-      var role = ss("bd:role"), email = ss("bd:email");
-      if (role === "manager" && !admins()[email]) role = null; // 삭제된 관리자
-      return { teacher: !!role, role: role || null, email: role ? email : null };
+      var uid = ss("bd:uid"); if (!uid) return { teacher: false, role: null, uid: null, email: null };
+      var role = uid === "demo-super" ? "super" : admins()[uid] ? "manager" : null;
+      ss("bd:teacher", role ? "1" : null);
+      return { teacher: !!role, role: role, uid: uid, email: uid === "demo-super" ? null : uid, name: (admins()[uid] || {}).name || "" };
     }
     function fire() { var u = me(); listeners.forEach(function (cb) { cb(u); }); }
     return {
@@ -36,7 +39,7 @@
       getImage: function (code, id) { return Promise.resolve(L("cs:i:" + up(code) + ":" + id)); },
       list: function () {
         var a = all(), u = me();
-        return Promise.resolve(Object.keys(a).map(function (k) { return a[k]; }).filter(function (c) { return u.role === "super" || (u.role === "manager" && c.owner === u.email); }));
+        return Promise.resolve(Object.keys(a).map(function (k) { return a[k]; }).filter(function (c) { return u.role === "super" || (u.role === "manager" && c.owner === u.uid); }));
       },
       save: function (meta) { var a = all(); meta.code = up(meta.code); meta.updatedAt = Date.now(); a[meta.code] = meta; put(a); return Promise.resolve(meta); },
       saveSession: function (code, sid, md) { L("cs:s:" + up(code) + ":" + sid, md); return Promise.resolve(); },
@@ -60,24 +63,31 @@
       },
       me: me,
       onAuth: function (cb) { listeners.push(cb); cb(me()); },
-      /* 데모 로그인: 최고관리자 코드, 또는 등록된 일반관리자 이메일 */
+      /* 데모 로그인: 최고관리자 코드, 또는 이메일(등록돼 있으면 일반관리자, 아니면 신청 화면) */
       login: function (input) {
         input = String(input || "").trim();
-        var role = null, email = null;
-        if (input === window.DEMO_TEACHER_CODE) { role = "super"; email = (window.SUPER_ADMINS || [])[0] || "super@demo"; }
-        else if (admins()[input.toLowerCase()]) { role = "manager"; email = input.toLowerCase(); }
-        if (!role) return Promise.reject(new Error("최고관리자 코드나 등록된 일반관리자 이메일이 아니에요"));
-        ss("bd:role", role); ss("bd:email", email); ss("bd:teacher", "1");
+        if (input === window.DEMO_TEACHER_CODE) ss("bd:uid", "demo-super");
+        else if (/^[^@\s]+@[^@\s]+$/.test(input)) ss("bd:uid", input.toLowerCase());
+        else return Promise.reject(new Error("최고관리자 코드나 이메일을 적어 주세요"));
         fire(); return Promise.resolve();
       },
-      logout: function () { ss("bd:role", null); ss("bd:email", null); ss("bd:teacher", null); fire(); return Promise.resolve(); },
-      listAdmins: function () { var a = admins(); return Promise.resolve(Object.keys(a).map(function (k) { return a[k]; })); },
-      addAdmin: function (email, name) {
-        email = String(email).trim().toLowerCase(); var a = admins();
-        a[email] = { email: email, name: name || "", addedAt: Date.now(), addedBy: me().email };
-        L("cs:admins", JSON.stringify(a)); return Promise.resolve();
+      logout: function () { ss("bd:uid", null); ss("bd:teacher", null); fire(); return Promise.resolve(); },
+      listAdmins: function () { var a = admins(); return Promise.resolve(Object.keys(a).map(function (k) { return Object.assign({ uid: k }, a[k]); })); },
+      removeAdmin: function (uid) { var a = admins(); delete a[uid]; L("cs:admins", JSON.stringify(a)); return Promise.resolve(); },
+      listRequests: function () { var r = requests(); return Promise.resolve(Object.keys(r).map(function (k) { return Object.assign({ uid: k }, r[k]); })); },
+      myRequest: function () { var u = me(); return Promise.resolve(u.uid ? requests()[u.uid] || null : null); },
+      requestAccess: function (name) {
+        var u = me(), r = requests();
+        r[u.uid] = { name: name, email: u.email, requestedAt: Date.now() };
+        L("cs:requests", JSON.stringify(r)); return Promise.resolve();
       },
-      removeAdmin: function (email) { var a = admins(); delete a[String(email).toLowerCase()]; L("cs:admins", JSON.stringify(a)); return Promise.resolve(); }
+      approveRequest: function (req) {
+        var a = admins(), r = requests();
+        a[req.uid] = { name: req.name || "", email: req.email || "", addedAt: Date.now() };
+        delete r[req.uid];
+        L("cs:admins", JSON.stringify(a)); L("cs:requests", JSON.stringify(r)); return Promise.resolve(0);
+      },
+      declineRequest: function (uid) { var r = requests(); delete r[uid]; L("cs:requests", JSON.stringify(r)); return Promise.resolve(); }
     };
   }
 
@@ -86,7 +96,7 @@
     var A = fb.A, F = fb.F, db = fb.db;
     function cdoc(code) { return F.doc(db, "classes", up(code)); }
     function sub(code, name) { return F.collection(db, "classes", up(code), name); }
-    var cur = { teacher: false, role: null, email: null };
+    var cur = { teacher: false, role: null, uid: null, email: null };
     function clearSub(code, name) {
       return F.getDocs(sub(code, name)).then(function (snap) {
         return Promise.all(snap.docs.map(function (d) { return F.deleteDoc(d.ref); }));
@@ -107,7 +117,7 @@
       /* 최고관리자는 모든 강의실, 일반관리자는 자기 강의실(owner)만 */
       list: function () {
         var col = F.collection(db, "classes");
-        var q = cur.role === "super" ? col : F.query(col, F.where("owner", "==", cur.email || "-"));
+        var q = cur.role === "super" ? col : F.query(col, F.where("owner", "==", cur.uid || "-"));
         return F.getDocs(q).then(function (snap) { return snap.docs.map(function (d) { return d.data(); }); });
       },
       save: function (meta) {
@@ -142,22 +152,44 @@
       onAuth: function (cb) {
         A.onAuthStateChanged(fb.auth, function (u) {
           window.adminRole(fb, u).then(function (role) {
-            cur = { teacher: !!role, role: role, email: u && u.email ? String(u.email).toLowerCase() : null };
+            var real = u && !u.isAnonymous;
+            cur = { teacher: !!role, role: role, uid: real ? u.uid : null, email: real && u.email ? String(u.email).toLowerCase() : null, name: real ? u.displayName || "" : "" };
             cb(cur);
           });
         });
       },
       login: function () { return A.signInWithPopup(fb.auth, new A.GoogleAuthProvider()); },
       logout: function () { return A.signOut(fb.auth); },
-      /* 일반관리자 목록 (최고관리자만) */
+      /* 일반관리자 명단 (최고관리자만) - 문서 이름이 UID 예요. 이메일은 공개되지 않는 데이터베이스 안에만 있어요 */
       listAdmins: function () {
-        return F.getDocs(F.collection(db, "admins")).then(function (snap) { return snap.docs.map(function (d) { var x = d.data(); x.email = d.id; return x; }); });
+        return F.getDocs(F.collection(db, "admins")).then(function (snap) { return snap.docs.map(function (d) { var x = d.data(); x.uid = d.id; return x; }); });
       },
-      addAdmin: function (email, name) {
-        email = String(email).trim().toLowerCase();
-        return F.setDoc(F.doc(db, "admins", email), { email: email, name: name || "", addedAt: Date.now(), addedBy: cur.email });
+      removeAdmin: function (uid) { return F.deleteDoc(F.doc(db, "admins", uid)); },
+      /* 관리자 신청 · 승인 */
+      listRequests: function () {
+        return F.getDocs(F.collection(db, "adminRequests")).then(function (snap) { return snap.docs.map(function (d) { var x = d.data(); x.uid = d.id; return x; }); });
       },
-      removeAdmin: function (email) { return F.deleteDoc(F.doc(db, "admins", String(email).toLowerCase())); }
+      myRequest: function () {
+        if (!cur.uid) return Promise.resolve(null);
+        return F.getDoc(F.doc(db, "adminRequests", cur.uid)).then(function (d) { return d.exists() ? d.data() : null; }, function () { return null; });
+      },
+      requestAccess: function (name) {
+        return F.setDoc(F.doc(db, "adminRequests", cur.uid), { name: String(name || "").slice(0, 40), email: cur.email || "", requestedAt: Date.now() });
+      },
+      /* 승인: admins/{UID} 를 만들고, 예전(이메일) 방식으로 그 사람에게 맡겼던 강의실을 UID로 옮겨요 */
+      approveRequest: function (req) {
+        return F.setDoc(F.doc(db, "admins", req.uid), { name: req.name || "", email: req.email || "", addedAt: Date.now(), addedBy: cur.uid })
+          .then(function () { return F.deleteDoc(F.doc(db, "adminRequests", req.uid)); })
+          .then(function () {
+            if (!req.email) return 0;
+            return F.getDocs(F.query(F.collection(db, "classes"), F.where("owner", "==", req.email))).then(function (snap) {
+              return Promise.all(snap.docs.map(function (d) { return F.updateDoc(d.ref, { owner: req.uid }); })).then(function () { return snap.docs.length; });
+            }).then(function (n) {
+              return F.deleteDoc(F.doc(db, "admins", req.email)).catch(function () {}).then(function () { return n; });
+            });
+          });
+      },
+      declineRequest: function (uid) { return F.deleteDoc(F.doc(db, "adminRequests", uid)); }
     };
   }
 
